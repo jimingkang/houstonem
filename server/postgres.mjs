@@ -21,17 +21,29 @@ function statements(query) {
   };
 }
 
-export async function openPostgres(connectionString, schema = 'houstonem_demo') {
-  if (!/^[a-z][a-z0-9_]{0,62}$/.test(schema)) throw new Error('Invalid PostgreSQL schema name.');
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+// Connection options for pg. A database on the same host (loopback or Unix socket)
+// connects without TLS, since traffic never leaves the machine and a stock local
+// PostgreSQL has no CA-signed certificate. Remote hosts use verified TLS with
+// channel-bound SCRAM. sslmode=disable or verify-full/require overrides the default.
+export function postgresOptions(connectionString) {
   const uri = new URL(connectionString);
   if (!['postgresql:','postgres:'].includes(uri.protocol)) throw new Error('DATABASE_URL must use PostgreSQL.');
-  // Use verified TLS explicitly. Neon supports the channel-bound SCRAM flow.
+  const sslmode = (uri.searchParams.get('sslmode') || '').toLowerCase();
+  const socketHost = uri.searchParams.get('host') || '';
+  const local = socketHost.startsWith('/') || (!socketHost && (!uri.hostname || LOCAL_HOSTS.has(uri.hostname)));
+  if (sslmode && !['disable','require','verify-ca','verify-full'].includes(sslmode)) throw new Error('Unsupported sslmode: ' + sslmode);
+  const tls = sslmode ? sslmode !== 'disable' : !local;
   for (const key of ['sslmode','sslcert','sslkey','sslrootcert','channel_binding','uselibpqcompat','options']) uri.searchParams.delete(key);
+  return { connectionString: uri.toString(), ssl: tls ? { rejectUnauthorized: true } : false, enableChannelBinding: tls };
+}
+
+export async function openPostgres(connectionString, schema = 'houstonem_demo') {
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(schema)) throw new Error('Invalid PostgreSQL schema name.');
+  const options = postgresOptions(connectionString);
   const { Pool } = await import('pg');
-  const pool = new Pool({
-    connectionString: uri.toString(), ssl: { rejectUnauthorized: true }, enableChannelBinding: true,
-    max: 5, connectionTimeoutMillis: 12000, idleTimeoutMillis: 15000,
-  });
+  const pool = new Pool({ ...options, max: 5, connectionTimeoutMillis: 12000, idleTimeoutMillis: 15000 });
   pool.on('error', error => console.error('PostgreSQL idle connection error:', error.code || error.name));
 
   // Transaction pooling may switch physical connections: schema selection must
