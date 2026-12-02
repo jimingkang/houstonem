@@ -8,18 +8,18 @@ import { Component } from '@angular/core';
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 2.5rem;
-      height: 2.5rem;
+      width: var(--mark-size, 2.5rem);
+      height: var(--mark-size, 2.5rem);
       border-radius: 50%;
       border: 2px solid var(--primary);
       flex: none;
       color: inherit;
-      font: 600 0.9375rem/1 var(--font-mono);
+      font: 600 calc(var(--mark-size, 2.5rem) * 0.375)/1 var(--font-mono);
       letter-spacing: -0.04em;
       box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4px var(--accent);
     }
     sup {
-      font-size: 0.625rem;
+      font-size: calc(var(--mark-size, 2.5rem) * 0.25);
       color: var(--primary);
       margin-inline: 1px;
     }
