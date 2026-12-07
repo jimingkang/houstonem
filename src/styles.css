@@ -67,13 +67,17 @@ a {
 h1,
 h2,
 h3,
-h4 {
+h4,
+h5,
+h6 {
   margin: 0;
   line-height: 1.15;
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.035em;
   text-wrap: balance;
+  /* Every heading line is shown in title case, including data-driven ones. */
+  text-transform: capitalize;
 }
 
 p {
