@@ -136,7 +136,7 @@ type CustomerProfile = {
           } @else {
             @for (order of orders(); track order.id) {
               <details class="order">
-                <summary><span><strong>{{ order.customer_name }}</strong><small>{{ order.items.length ? 'Service' : 'Project inquiry' }} · {{ order.id }}</small></span><span>{{ order.status }}<small>{{ order.created_at.slice(0, 10) }} · {{ money(order.subtotal_cents / 100) }} USD</small></span></summary>
+                <summary><span><strong>{{ order.customer_name }}</strong><small>{{ order.items.length ? 'Service' : 'Project inquiry' }} · {{ order.id }}</small></span><span class="head-right"><span>{{ order.status }}<small>{{ order.created_at.slice(0, 10) }} · {{ money(order.subtotal_cents / 100) }} USD</small></span><ng-container [ngTemplateOutlet]="deleteOrder" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container></span></summary>
                 <div class="details">
                   <dl><div><dt>Customer ID</dt><dd>#{{ order.customer_id }}</dd></div><div><dt>Order contact</dt><dd>{{ order.shipping_name }} · <a [href]="'mailto:' + order.shipping_email">{{ order.shipping_email }}</a></dd></div>
                   @if (order.shipping_address) { <div><dt>Shipping address</dt><dd>{{ order.shipping_address }}</dd></div> }
@@ -144,7 +144,7 @@ type CustomerProfile = {
                   @if (order.notes) { <div><dt>Project and order notes</dt><dd class="notes">{{ order.notes }}</dd></div> }</dl>
                   <h2>Items</h2><ul>@for (item of order.items; track $index) { <li>{{ item.name }} × {{ item.quantity }} @if (item.unit) { ({{ item.unit === 'sample' ? 'specimen' : item.unit }}) }</li> } @empty { <li>General project inquiry: no service chosen yet.</li> }</ul>
                   <h2>Client files</h2>@if (clientFiles(order).length) { <ul>@for (file of clientFiles(order); track file.id) { <li><a [href]="'/api/admin/orders/' + order.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB · {{ file.created_at.slice(0, 10) }}</li> }</ul> } @else { <p>No files uploaded.</p> }
-                  <ng-container [ngTemplateOutlet]="orderStatus" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container>
+                  <ng-container [ngTemplateOutlet]="orderStatus" [ngTemplateOutletContext]="{ $implicit: order, deleteInHeader: true }"></ng-container>
                 </div>
               </details>
             } @empty { <p>No matching services.</p> }
@@ -154,7 +154,10 @@ type CustomerProfile = {
           }
         }
       }
-      <ng-template #orderStatus let-order>
+      <ng-template #deleteOrder let-order>
+        <div class="danger" (click)="$event.stopPropagation()">@if (confirmDelete() === order.id) { <span>Delete this service for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="$event.preventDefault(); remove('orders', order.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="$event.preventDefault(); confirmDelete.set(null)">Keep it</button> @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> } } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="$event.preventDefault(); confirmDelete.set(order.id)">Delete service</button> }</div>
+      </ng-template>
+      <ng-template #orderStatus let-order let-deleteInHeader="deleteInHeader">
         @if (!priceEditable(order.status)) { <p class="muted">Price shown to the client: {{ money(order.subtotal_cents / 100) }} USD</p> }
         @if (nextStatuses(order.status).length) {
           <form class="status-form" (submit)="$event.preventDefault(); changeStatus(order.id, nextStatus.value, priceInput.value)">
@@ -167,7 +170,7 @@ type CustomerProfile = {
             @if (statusErrorFor() === order.id && actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
           </form>
         }
-        <div class="danger">@if (confirmDelete() === order.id) { <span>Delete this service for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('orders', order.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> } } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(order.id)">Delete service</button> }</div>
+        @if (!deleteInHeader) { <ng-container [ngTemplateOutlet]="deleteOrder" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container> }
         <div class="service-reports">
           <strong>Reports for this service</strong>
           @if (labFiles(order).length) { <ul>@for (file of labFiles(order); track file.id) { <li><a [href]="'/api/admin/orders/' + order.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB · {{ file.created_at.slice(0, 10) }}</li> }</ul> } @else { <p class="muted">No report uploaded for this service yet.</p> }
@@ -190,6 +193,7 @@ type CustomerProfile = {
     .service-reports { margin-top: 1rem; border: 1px solid var(--line); background: #f6f9f6; padding: .6rem; font-size: .85rem; }
     .service-reports ul { margin: .4rem 0 0; }
     .muted { color: var(--muted); font-size: .85rem; }
+    .order summary .head-right{display:flex;justify-content:flex-end;align-items:flex-start;gap:1rem;flex-wrap:wrap}.order summary .head-right .danger{margin-top:0;justify-content:flex-end;cursor:default}
     .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
     .btn-danger { background: #b3261e; color: #fff; border: 1px solid #b3261e; }
     .manage{border:1px solid var(--line);padding:.6rem;background:#f6f9f6}.manage summary{cursor:pointer;font-weight:600;font-size:.85rem}.manage form,.status-form{display:grid;gap:.55rem;margin-top:.65rem}.manage label,.status-form label{display:grid;gap:.2rem;font-size:.8rem}.manage input,.status-form select,.status-form input{width:100%;padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.manage .btn,.status-form .btn{justify-self:start}.notice{color:var(--primary)}
