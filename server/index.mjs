@@ -15,6 +15,7 @@ import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
 import { orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
+import { createFeedbackHandler } from './feedback.mjs';
 import { createStaticHandler } from './static.mjs';
 const derive = promisify(scrypt);
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -25,6 +26,7 @@ function asCustomer(user) {
 }
 export function createPortalServer(db = openDatabase(), options = {}) {
   const chat = createChatHandler(options.chat);
+  const submitFeedback = createFeedbackHandler();
   const site = options.staticDir ? createStaticHandler(options.staticDir) : null;
   const attempts = new Map();
   // Limits how many new accounts one address can open through quote requests.
@@ -66,6 +68,7 @@ export function createPortalServer(db = openDatabase(), options = {}) {
       const user = token && await db.prepare('SELECT c.id,c.email,c.name,c.company,EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin" FROM sessions s JOIN customers c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires>?').get(hash(token),Date.now());
       if (path.startsWith('/api/admin/')) return await serveAdmin(req,res,json,db,user && asCustomer(user),url,asCustomer);
       if (path === '/api/service-orders' && req.method === 'POST') return await submitServiceOrder(req,json,db,user && asCustomer(user),{ allowSignup: () => allowSignup(req.socket.remoteAddress), startSession: (customerId, tx) => sessionCookie(res, customerId, 8 * 60 * 60, tx), clearSession: () => res.removeHeader('Set-Cookie') });
+      if (path === '/api/feedback' && req.method === 'POST') return await submitFeedback(req,json,db);
       if (path === '/api/chat' && req.method === 'POST') return await chat(req,json,db,user);
       if (path === '/api/login' && req.method === 'POST') {
         const ip = req.socket.remoteAddress;

@@ -14,6 +14,8 @@ type Order = {
 
 type Inquiry = { id: string; customer_id: number; status: string; contact_name: string; contact_email: string; company: string; phone: string; contact_method: string; project: string; order_id: string | null; created_at: string };
 
+type Feedback = { id: number; name: string; company: string; email: string; rating: number; comments: string; created_at: string };
+
 type CustomerProfile = {
   customer: Customer;
   subscriptions: { id:number; service:string; plan:string; status:string; renewal_date:string|null }[];
@@ -39,9 +41,10 @@ type CustomerProfile = {
           <button type="button" [attr.aria-pressed]="view() === 'customers'" (click)="switchTo('customers')">Customers</button>
           <button type="button" [attr.aria-pressed]="view() === 'inquiries'" (click)="switchTo('inquiries')">Inquiries</button>
           <button type="button" [attr.aria-pressed]="view() === 'orders'" (click)="switchTo('orders')">Services</button>
+          <button type="button" [attr.aria-pressed]="view() === 'feedback'" (click)="switchTo('feedback')">Feedback</button>
         </nav>
         @if (!profileCustomer()) { <form class="search" (ngSubmit)="search()">
-          <label><span class="sr-only">Search {{ view() }}</span><input name="query" type="search" [(ngModel)]="query" maxlength="120" [placeholder]="view() === 'customers' ? 'Search by name, email or company' : view() === 'inquiries' ? 'Search by inquiry ID, contact, status or project' : 'Search by service ID, contact or status'"></label>
+          <label><span class="sr-only">Search {{ view() }}</span><input name="query" type="search" [(ngModel)]="query" maxlength="120" [placeholder]="view() === 'customers' ? 'Search by name, email or company' : view() === 'inquiries' ? 'Search by inquiry ID, contact, status or project' : view() === 'feedback' ? 'Search by name, company, email or comments' : 'Search by service ID, contact or status'"></label>
           <button type="submit" class="btn btn-primary">Search</button>
         </form> }
         @if (customerFilter(); as customer) {
@@ -91,7 +94,7 @@ type CustomerProfile = {
             </section>
           </div>
         } @else {
-          <p class="meta" role="status">{{ total() }} {{ view() === 'orders' ? 'services' : view() }} found</p>
+          <p class="meta" role="status">{{ total() }} {{ view() === 'orders' ? 'services' : view() === 'feedback' ? (total() === 1 ? 'feedback entry' : 'feedback entries') : view() }} found@if (view() === 'feedback' && average() !== null) { · average rating {{ average()!.toFixed(1) }} / 5 }</p>
           @if (view() === 'customers') {
             <div class="table-scroll"><table>
               <thead><tr><th scope="col">Customer</th><th scope="col">Account email</th><th scope="col">Company</th><th scope="col">Type</th><th scope="col">Services</th></tr></thead>
@@ -99,6 +102,15 @@ type CustomerProfile = {
                 <tr><td><button type="button" class="text-link" (click)="openCustomer(customer)" [attr.aria-label]="'View customer record for ' + customer.name">{{ customer.name }}</button><small>#{{ customer.id }}</small></td><td>{{ customer.portalAccount ? customer.email : 'No portal account' }}</td><td>{{ customer.company || '—' }}</td><td>{{ customer.isAdmin ? 'Administrator' : customer.portalAccount ? 'Client' : 'Quote contact' }}</td><td><button class="text-link" type="button" (click)="showOrders(customer)">{{ customer.order_count }} <span class="sr-only">orders for {{ customer.name }}</span>↗</button></td></tr>
               } @empty { <tr><td colspan="5">No matching customers.</td></tr> }</tbody>
             </table></div>
+          } @else if (view() === 'feedback') {
+            @for (entry of feedback(); track entry.id) {
+              <article class="card feedback">
+                <div class="feedback-head"><span><strong>{{ entry.name }}</strong>@if (entry.company) { · {{ entry.company }} }<small><a [href]="'mailto:' + entry.email">{{ entry.email }}</a> · {{ entry.created_at.slice(0, 10) }}</small></span>
+                  <span class="rating" [attr.aria-label]="entry.rating + ' out of 5'">{{ '★'.repeat(entry.rating) }}<span class="dim">{{ '★'.repeat(5 - entry.rating) }}</span></span></div>
+                <p class="notes">{{ entry.comments }}</p>
+                <div class="danger">@if (confirmDelete() === 'feedback-' + entry.id) { <span>Delete this feedback for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('feedback', '' + entry.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> } } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set('feedback-' + entry.id)">Delete feedback</button> }</div>
+              </article>
+            } @empty { <p>No feedback yet.</p> }
           } @else if (view() === 'inquiries') {
             @for (inquiry of inquiries(); track inquiry.id) {
               <details class="order">
@@ -160,6 +172,10 @@ type CustomerProfile = {
   `,
   styles: `
     .notes { white-space: pre-line; }
+    .feedback { display: grid; gap: .6rem; overflow-wrap: anywhere; }
+    .feedback-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+    .rating { color: #e0a100; font-size: 1.15rem; letter-spacing: .05em; white-space: nowrap; }
+    .rating .dim { color: var(--line); }
     .muted { color: var(--muted); font-size: .85rem; }
     .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
     .btn-danger { background: #b3261e; color: #fff; border: 1px solid #b3261e; }
@@ -187,13 +203,15 @@ export class AdminPage implements OnInit {
   protected readonly signingOut = signal(false);
   protected readonly profileCustomer = signal<Customer | null>(null);
   protected readonly profile = signal<CustomerProfile | null>(null);
-  protected readonly view = signal<'customers' | 'inquiries' | 'orders'>('customers');
+  protected readonly view = signal<'customers' | 'inquiries' | 'orders' | 'feedback'>('customers');
   protected readonly access = signal<'pending' | 'allowed' | 'anonymous' | 'forbidden'>('pending');
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly customers = signal<Customer[]>([]);
   protected readonly orders = signal<Order[]>([]);
   protected readonly inquiries = signal<Inquiry[]>([]);
+  protected readonly feedback = signal<Feedback[]>([]);
+  protected readonly average = signal<number | null>(null);
   protected readonly customerFilter = signal<Customer | null>(null);
   protected readonly total = signal(0);
   protected readonly page = signal(1);
@@ -205,7 +223,7 @@ export class AdminPage implements OnInit {
 
   ngOnInit() { void this.load(1); }
 
-  protected switchTo(view: 'customers' | 'inquiries' | 'orders') {
+  protected switchTo(view: 'customers' | 'inquiries' | 'orders' | 'feedback') {
     this.profileCustomer.set(null);
     this.profile.set(null);
     this.actionError.set('');
@@ -281,8 +299,9 @@ export class AdminPage implements OnInit {
   }
 
   protected readonly confirmDelete = signal<string | null>(null);
-  protected async remove(kind: 'orders' | 'inquiries', id: string) {
-    if (await this.save(kind + '/' + encodeURIComponent(id) + '/delete', {}, kind === 'orders' ? 'Service deleted.' : 'Inquiry deleted.')) this.confirmDelete.set(null);
+  protected async remove(kind: 'orders' | 'inquiries' | 'feedback', id: string) {
+    const done = { orders: 'Service deleted.', inquiries: 'Inquiry deleted.', feedback: 'Feedback deleted.' }[kind];
+    if (await this.save(kind + '/' + encodeURIComponent(id) + '/delete', {}, done)) this.confirmDelete.set(null);
   }
 
   protected async setInquiryStatus(inquiryId: string, status: 'Open' | 'Closed') {
@@ -334,6 +353,7 @@ export class AdminPage implements OnInit {
     this.customers.set([]);
     this.orders.set([]);
     this.inquiries.set([]);
+    this.feedback.set([]);
     this.profile.set(null);
     this.fileChosen.set(false);
     try {
@@ -353,6 +373,8 @@ export class AdminPage implements OnInit {
       this.customers.set(result.customers || []);
       this.orders.set(result.orders || []);
       this.inquiries.set(result.inquiries || []);
+      this.feedback.set(result.feedback || []);
+      this.average.set(result.average ?? null);
       this.total.set(result.total);
       this.page.set(result.page);
       this.pages.set(Math.max(1, Math.ceil(result.total / result.pageSize)));

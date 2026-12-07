@@ -48,6 +48,7 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/project-submission/project-submission').then((m) => m.ProjectSubmissionPage),
   },
   { path: 'sample-submission', redirectTo: 'project-submission', pathMatch: 'full' },
+  { path: 'feedback', title: 'Feedback' + suffix, loadComponent: () => import('./pages/feedback/feedback').then(m => m.FeedbackPage) },
   {
     path: 'contact',
     title: 'Contact' + suffix,

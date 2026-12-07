@@ -1,12 +1,15 @@
 import { mutateAdmin } from './admin-actions.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
 import { sendOrderFile } from './order-files.mjs';
+import { deleteFeedback, feedbackDeletePath, listFeedback } from './feedback.mjs';
 
 const PAGE_SIZE = 25;
 
 export async function serveAdmin(req, res, json, db, user, url, asCustomer) {
   if (!user) return json(401, { error: 'Sign in to access administration.' });
   if (!user.isAdmin) return json(403, { error: 'Administrator access is required.' });
+  const removeFeedback = req.method === 'POST' && feedbackDeletePath.exec(url.pathname);
+  if (removeFeedback) return deleteFeedback(json, db, removeFeedback[1]);
   if (req.method === 'POST') return mutateAdmin(req, json, db, url.pathname);
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
 
@@ -71,6 +74,10 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer) {
       const { customer_name, customer_email, ...details } = order;
       return { ...details, customer_name: asCustomer({ name: customer_name, email: customer_email }).name, items: await orderItems(db, order.id), files: await orderFiles(db, order.id) };
     })), total, page, pageSize: PAGE_SIZE });
+  }
+
+  if (url.pathname === '/api/admin/feedback') {
+    return json(200, { ...await listFeedback(db, search, PAGE_SIZE, offset), page, pageSize: PAGE_SIZE });
   }
 
   if (url.pathname === '/api/admin/inquiries') {
