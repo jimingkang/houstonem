@@ -12,9 +12,13 @@
   --on-ink: var(--surface);
   --on-primary: var(--surface);
 
-  --font-sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Space Grotesk', var(--font-sans);
-  --font-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* All site text uses Aptos. Aptos ships with Microsoft 365 and Windows 11;
+     elsewhere the stack falls back to the closest system sans-serif. */
+  --font-aptos: Aptos, 'Aptos Display', 'Segoe UI Variable', 'Segoe UI', system-ui,
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: var(--font-aptos);
+  --font-display: var(--font-aptos);
+  --font-mono: var(--font-aptos);
 
   --radius: 0.2rem;
   --container: 78rem;
@@ -37,8 +41,18 @@ html {
 
 body {
   margin: 0;
+  font-family: var(--font-aptos);
   font-size: 1rem;
   line-height: 1.6;
+}
+
+/* Form controls don't inherit the page font by default. */
+button,
+input,
+select,
+textarea,
+optgroup {
+  font-family: inherit;
 }
 
 img {
