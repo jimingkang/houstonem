@@ -6,7 +6,7 @@ import { transaction } from './transactions.mjs';
 import { customerOrders } from './orders.mjs';
 
 const derive = promisify(scrypt);
-const EMAIL_TAKEN = 'An account already uses this email. Sign in to the Client Portal to request a quote.';
+const EMAIL_TAKEN = 'An account already uses this email. Sign in to the Client Portal to send your inquiry.';
 
 /**
  * Quote requests. A visitor without an account can tick "create an account" and
@@ -25,19 +25,41 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
   }
   let body;
   try { body = JSON.parse(raw); } catch { return json(400, { error: 'Invalid order request.' }); }
-  const service = SERVICES.find(entry => entry.slug === body?.service);
+  // Without a service the request is a general project inquiry: the lab picks the analysis and
+  // adds service lines from the admin tools. With one (service pages), it is priced as before.
+  const general = body?.service === undefined || body?.service === null || body?.service === '';
+  const service = general ? null : SERVICES.find(entry => entry.slug === body?.service);
   const price = service && SERVICE_PRICING[service.slug];
-  if (!price || price.startingUsd === null) return json(400, { error: 'This service is not available as a standalone order.' });
-  const { requestId, quantity } = body;
+  if (!general && (!price || price.startingUsd === null)) return json(400, { error: 'This service is not available as a standalone order.' });
+  const { requestId } = body;
+  const quantity = general ? 1 : body.quantity;
   if (typeof requestId !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) return json(400, { error: 'Invalid order reference.' });
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > (price.unit === 'sample' ? MAX_QUOTE_SAMPLES : 1)) return json(400, { error: 'Invalid service quantity.' });
+  if (!general && (!Number.isInteger(quantity) || quantity < 1 || quantity > (price.unit === 'sample' ? MAX_QUOTE_SAMPLES : 1))) return json(400, { error: 'Invalid service quantity.' });
   const email = typeof body.email === 'string' ? body.email.trim() : '';
-  const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
+  const project = typeof body.notes === 'string' ? body.notes.trim() : '';
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: 'Enter a valid contact email.' });
-  if (notes.length < 10 || notes.length > 1500) return json(400, { error: 'Describe your project and testing needs in 10–1,500 characters.' });
+  if (project.length < 10 || project.length > 1500) return json(400, { error: 'Describe your project and testing needs in 10–1,500 characters.' });
+  // Preferred contact method and phone are optional for older clients; when given they head the notes.
+  const contactMethod = body.contactMethod ?? '';
+  if (!['', 'email', 'phone'].includes(contactMethod)) return json(400, { error: 'Choose email or phone as your preferred contact method.' });
+  const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+  if (phone.length > 40) return json(400, { error: 'Phone number is too long.' });
+  if (contactMethod === 'phone' && !/\d{7,}/.test(phone.replace(/\D/g, ''))) return json(400, { error: 'Enter a phone number so the lab can call you.' });
+  const header = [
+    contactMethod && `Preferred contact method: ${contactMethod === 'phone' ? 'Phone' : 'Email'}`,
+    phone && `Phone: ${phone}`,
+  ].filter(Boolean).join('\n');
+  const notes = header ? `${header}\n\n${project}` : project;
+  if (notes.length > 1600) return json(400, { error: 'Describe your project and testing needs in 10–1,500 characters.' });
   let account = null;
   if (!user) {
-    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    // New forms send first, middle and last name; older clients send one name.
+    const part = value => typeof value === 'string' ? value.trim() : '';
+    const [first, middle, last] = [part(body.firstName), part(body.middleName), part(body.lastName)];
+    const split = first || middle || last;
+    if (split && (!first || !last)) return json(400, { error: 'Enter your first and last name.' });
+    if ([first, middle, last].some(value => value.length > 60)) return json(400, { error: 'Name is too long.' });
+    const name = split ? [first, middle, last].filter(Boolean).join(' ') : part(body.name);
     const company = typeof body.company === 'string' ? body.company.trim() : '';
     const createAccount = body.createAccount === true;
     const password = typeof body.password === 'string' ? body.password : '';
@@ -53,8 +75,8 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
       passwordHash: (await derive(createAccount ? password : randomBytes(32).toString('hex'), salt, 64)).toString('hex'),
     };
   }
-  const requestHash = createHash('sha256').update(JSON.stringify({ service: service.slug, quantity, email, notes })).digest('hex');
-  const cents = price.startingUsd * 100;
+  const requestHash = createHash('sha256').update(JSON.stringify({ service: service?.slug ?? null, quantity, email, notes })).digest('hex');
+  const cents = general ? 0 : price.startingUsd * 100;
   let result;
   try {
     result = await transaction(db, async tx => {
@@ -80,7 +102,7 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
         const existing = await tx.prepare('SELECT id,request_hash FROM orders WHERE customer_id=? AND request_id=?').get(customerId,requestId);
         return existing?.request_hash === requestHash ? { id: existing.id, customerId, status: 200 } : { status: 409 };
       }
-      await tx.prepare('INSERT INTO service_order_items(order_id,service_slug,name,quantity,unit,price_cents) VALUES(?,?,?,?,?,?)')
+      if (service) await tx.prepare('INSERT INTO service_order_items(order_id,service_slug,name,quantity,unit,price_cents) VALUES(?,?,?,?,?,?)')
         .run(proposedId,service.slug,service.title,quantity,price.unit,cents);
       return { id: proposedId, customerId, status: 201 };
     });

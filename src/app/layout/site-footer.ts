@@ -21,7 +21,7 @@ import { BrandMark } from '../shared/brand-mark';
             <a [href]="'mailto:' + contact.email">{{ contact.email }}</a>
           </address>
           <div class="footer-cta">
-            <a class="btn btn-light" routerLink="/contact">Request a quote</a>
+            <a class="btn btn-light" routerLink="/contact">Inquiry about my project</a>
             <a class="btn btn-ghost" routerLink="/portal">Client portal ↗</a>
           </div>
         </div>

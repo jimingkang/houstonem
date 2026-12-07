@@ -1,7 +1,7 @@
 import { Component, ElementRef, viewChild } from '@angular/core';
 import { QuoteForm } from './quote-form';
 
-/** The shared quote request form in a modal dialog, opened from the home page quote bar. */
+/** The shared project inquiry form in a modal dialog, opened from the home page quote bar. */
 @Component({
   selector: 'app-quote-dialog',
   imports: [QuoteForm],

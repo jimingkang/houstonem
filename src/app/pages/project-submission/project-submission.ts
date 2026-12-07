@@ -83,7 +83,7 @@ import { PageHeader } from '../../shared/page-header';
           <h2>Ready to send something?</h2>
           <p>Tell us about your project first. We will confirm the right analysis and a quote before anything ships.</p>
         </div>
-        <a class="btn btn-light" routerLink="/contact">Request a quote <span aria-hidden="true">↗</span></a>
+        <a class="btn btn-light" routerLink="/contact">Inquiry about my project <span aria-hidden="true">↗</span></a>
       </div>
     </section>
   `,

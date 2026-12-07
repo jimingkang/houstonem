@@ -18,7 +18,7 @@ import { CONTACT } from '../data/site.data';
         </div>
         <div class="actions">
           <a class="btn btn-primary" [href]="contact.phoneHref">Call {{ contact.phone }}</a>
-          <a class="btn btn-outline" routerLink="/contact">Request a quote</a>
+          <a class="btn btn-outline" routerLink="/contact">Inquiry about my project</a>
         </div>
       </div>
     </section>

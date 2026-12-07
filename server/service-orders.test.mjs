@@ -199,3 +199,32 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
     rmSync(dir, { recursive: true });
   }
 });
+
+test('project inquiries take split names, a preferred contact method and no service', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hem-inquiries-'));
+  const db = openDatabase(dir);
+  const server = createPortalServer(db);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = body => fetch(base + '/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const inquiry = () => ({ requestId: randomUUID(), firstName: 'Ada', middleName: 'K', lastName: 'Lovelace', company: '', email: 'ada@example.com', phone: '713-555-0100', contactMethod: 'phone', notes: 'Sample: metal tube\nProblem statement: failure analysis' });
+  try {
+    for (const invalid of [{ lastName: '' }, { firstName: '' }, { contactMethod: 'fax' }, { contactMethod: 'phone', phone: '' }, { service: 'unknown' }, { notes: 'short' }]) {
+      assert.equal((await post({ ...inquiry(), ...invalid })).status, 400, JSON.stringify(invalid));
+    }
+    const response = await post(inquiry());
+    assert.equal(response.status, 201);
+    const { order } = await response.json();
+    assert.deepEqual(order.items, [], 'a general inquiry has no service line until the lab adds one');
+    assert.equal(order.notes, 'Preferred contact method: Phone\nPhone: 713-555-0100\n\nSample: metal tube\nProblem statement: failure analysis');
+    const stored = db.prepare('SELECT o.shipping_name,o.subtotal_cents,c.name,c.company FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?').get(order.id);
+    assert.deepEqual({ ...stored }, { shipping_name: 'Ada K Lovelace', subtotal_cents: 0, name: 'Ada K Lovelace', company: '' });
+    const byEmail = await post({ ...inquiry(), middleName: '', contactMethod: 'email', phone: '' });
+    assert.equal(byEmail.status, 201);
+    assert.match((await byEmail.json()).order.notes, /^Preferred contact method: Email\n\nSample/);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
+});
