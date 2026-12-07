@@ -49,14 +49,12 @@ export type ContactMethod = 'email' | 'phone';
         <h2 [id]="titleId()">Inquiry about my project</h2>
         <p class="note"><span class="req" aria-hidden="true">*</span> Required field</p>
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-        @if (newVisitor()) {
-          <div class="row">
+        <div class="row">
             <label class="grow"><span>First name <span class="req" aria-hidden="true">*</span></span><input name="firstName" autocomplete="given-name" maxlength="60" required [(ngModel)]="firstName" [disabled]="busy()"></label>
             <label class="grow"><span>Middle name <span class="optional">(optional)</span></span><input name="middleName" autocomplete="additional-name" maxlength="60" [(ngModel)]="middleName" [disabled]="busy()"></label>
             <label class="grow"><span>Last name <span class="req" aria-hidden="true">*</span></span><input name="lastName" autocomplete="family-name" maxlength="60" required [(ngModel)]="lastName" [disabled]="busy()"></label>
           </div>
-          <label><span>Company name <span class="optional">(if applicable)</span></span><input name="company" autocomplete="organization" maxlength="160" [(ngModel)]="company" [disabled]="busy()"></label>
-        }
+        <label><span>Company name <span class="optional">(if applicable)</span></span><input name="company" autocomplete="organization" maxlength="160" [(ngModel)]="company" [disabled]="busy()"></label>
         <div class="row">
           <label class="grow"><span>Email <span class="req" aria-hidden="true">*</span></span><input type="email" email name="email" autocomplete="email" maxlength="254" required [ngModel]="email()" (ngModelChange)="email.set($event)" [disabled]="busy()"></label>
           <label class="grow"><span>Phone @if (contactMethod() === 'phone') { <span class="req" aria-hidden="true">*</span> } @else { <span class="optional">(optional)</span> }</span><input type="tel" name="phone" autocomplete="tel" maxlength="40" [required]="contactMethod() === 'phone'" [ngModel]="phone()" (ngModelChange)="phone.set($event)" [disabled]="busy()"></label>
@@ -189,8 +187,22 @@ export class QuoteForm {
         this.newVisitor.set(false);
         this.signedIn.set(true);
         if (!this.email()) this.email.set(customer.email);
+        this.fillName(customer.name ?? '', customer.company ?? '');
       } else { this.newVisitor.set(true); this.signedIn.set(false); }
     } catch { this.newVisitor.set(true); this.signedIn.set(false); }
+  }
+
+  /** Starts a signed-in client's name and company from their account; they can still edit them. */
+  private fillName(full: string, company: string) {
+    if (!this.firstName && !this.middleName && !this.lastName) {
+      const words = full.trim().split(/\s+/).filter(Boolean);
+      if (words.length >= 2) {
+        this.firstName = words[0];
+        this.lastName = words[words.length - 1];
+        this.middleName = words.slice(1, -1).join(' ');
+      } else if (words.length === 1) this.firstName = words[0];
+    }
+    if (!this.company) this.company = company;
   }
 
   clearSecret() { this.password = ''; }
@@ -206,10 +218,8 @@ export class QuoteForm {
       contactMethod: this.contactMethod(),
       notes: this.project().trim(),
     };
-    const account = this.newVisitor() ? {
-      firstName: this.firstName.trim(), middleName: this.middleName.trim(), lastName: this.lastName.trim(),
-      company: this.company.trim(), createAccount: this.wantsAccount(), ...(this.wantsAccount() ? { password: this.password } : {}),
-    } : {};
+    const contact = { firstName: this.firstName.trim(), middleName: this.middleName.trim(), lastName: this.lastName.trim(), company: this.company.trim() };
+    const account = this.newVisitor() ? { ...contact, createAccount: this.wantsAccount(), ...(this.wantsAccount() ? { password: this.password } : {}) } : contact;
     const signature = JSON.stringify(details);
     if (this.request?.signature !== signature) this.request = { signature, id: crypto.randomUUID() };
     this.busy.set(true);

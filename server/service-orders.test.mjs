@@ -222,6 +222,15 @@ test('project inquiries take split names, a preferred contact method and no serv
     const byEmail = await post({ ...inquiry(), middleName: '', contactMethod: 'email', phone: '' });
     assert.equal(byEmail.status, 201);
     assert.match((await byEmail.json()).order.notes, /^Preferred contact method: Email\n\nSample/);
+    addCustomer(db, 'client@example.com', 'client-password-123', 'Grace Hopper', 'Navy');
+    const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'client@example.com', password: 'client-password-123' }) });
+    const cookie = login.headers.get('set-cookie').split(';')[0];
+    const signedIn = await fetch(base + '/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ ...inquiry(), firstName: 'Grace', middleName: 'B', lastName: 'Hopper', company: 'Lab X', contactMethod: 'email', phone: '' }) });
+    assert.equal(signedIn.status, 201);
+    const signedOrder = (await signedIn.json()).order;
+    assert.match(signedOrder.notes, /^Company: Lab X\nPreferred contact method: Email\n\n/);
+    assert.equal(db.prepare('SELECT shipping_name FROM orders WHERE id=?').get(signedOrder.id).shipping_name, 'Grace B Hopper');
+    assert.equal(db.prepare("SELECT company FROM customers WHERE email='client@example.com'").get().company, 'Navy', 'the account keeps its company');
   } finally {
     await new Promise(resolve => server.close(resolve));
     db.close();
