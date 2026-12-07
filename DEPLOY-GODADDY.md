@@ -46,10 +46,20 @@ instead: cPanel > **Remote MySQL**, add your Mac's IP address, then run on the M
 
 ## 4. Upload the code
 
-Upload the project to a folder in your home directory **outside** `public_html`,
-for example `/home/cpuser/houstonem`, with cPanel **File Manager** (upload a zip, then
-Extract) or cPanel **Git Version Control**. Include `dist/`, `server/`, `app.cjs`,
-`package.json` and `package-lock.json`. Do not upload `node_modules` or `.env.local`.
+On the Mac, build the upload package (run `npm run build` first if the site changed):
+
+```sh
+npm run package:godaddy -- --out ~/Downloads/houstonem-godaddy.zip
+```
+
+The zip holds the built site (`dist/`), the server, `app.cjs` (the startup file) and a
+`package.json` with only the two database drivers. It has no `node_modules`, `.env`
+files, tests or database files.
+
+In cPanel **File Manager**, create a folder in your home directory **outside**
+`public_html`, for example `/home/cpuser/houstonem`. Open it, **Upload** the zip, then
+right-click it > **Extract** into that folder, and delete the zip. `app.cjs` and
+`package.json` must sit directly in `houstonem/`, not in a subfolder.
 
 ## 5. Create the Node.js app (cPanel > Setup Node.js App)
 
@@ -80,10 +90,8 @@ The password can contain any characters; nothing needs escaping. If `DATABASE_UR
 also set, it wins over the `DB_*` variables (then special characters in its password
 must be URL-encoded: `@` is `%40`, `#` is `%23`, `%` is `%25`).
 
-Click **Create**, then **Run NPM Install**. If the install runs out of memory (it
-also installs the Angular build tools), copy the "Enter to the virtual environment"
-command shown at the top of the page, run it in cPanel **Terminal**, then
-`npm ci --omit=dev`. Click **Restart**.
+Click **Create**, then **Run NPM Install** (it installs only `mysql2` and `pg`), then
+**Restart**.
 
 ## 6. Check it
 
@@ -114,7 +122,8 @@ TLS (the password and data then cross the internet unencrypted).
 
 ## Updating the site
 
-Upload the changed files (usually `dist/` and `server/`), run **Run NPM Install** if
+Build a new zip, upload and extract it over the old files (your settings live in
+the Node.js app's environment variables, not in the files), run **Run NPM Install** if
 `package.json` changed, then **Restart** the app. Tables are never dropped; new
 tables are created on startup.
 

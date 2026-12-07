@@ -25,3 +25,6 @@ server/data/
 /houstonem-images.zip
 /houstonem-images/
 /.claude-sheets/
+
+# Deployment packages (npm run package:godaddy)
+/build/
