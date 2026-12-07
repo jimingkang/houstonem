@@ -55,8 +55,16 @@ export const MYSQL_TABLES = [
 ];
 export const MYSQL_DDL = MYSQL_TABLES.map(([name, columns]) =>
   `CREATE TABLE IF NOT EXISTS ${name}(\n  ${columns.replace(/\n\s*/g, '\n  ')}\n) ${TABLE_OPTIONS}`);
-export const MYSQL_USERS_VIEW = `CREATE OR REPLACE VIEW users AS SELECT c.id,c.email,c.name,c.company,
-  EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS is_admin FROM customers c`;
+// For reading accounts in phpMyAdmin. Quote requests sent without an account are filed
+// under a contact row whose login email is a placeholder (inquiry-...@inquiry.invalid,
+// which can never sign in); the view shows the email the person typed instead.
+export const USERS_VIEW_SQL = `SELECT c.id,
+  CASE WHEN c.email LIKE 'inquiry-%@inquiry.invalid' THEN COALESCE(
+    (SELECT i.contact_email FROM inquiries i WHERE i.customer_id=c.id ORDER BY i.created_at DESC LIMIT 1),
+    (SELECT o.shipping_email FROM orders o WHERE o.customer_id=c.id ORDER BY o.created_at DESC LIMIT 1), '') ELSE c.email END AS email,
+  c.name,c.company,EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS is_admin,
+  c.email NOT LIKE 'inquiry-%@inquiry.invalid' AS portal_account FROM customers c`;
+export const MYSQL_USERS_VIEW = `CREATE OR REPLACE VIEW users AS ${USERS_VIEW_SQL}`;
 const SESSION_SETUP = "SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,ANSI_QUOTES,PIPES_AS_CONCAT'";
 
 /** Rewrites one statement into MySQL and notes how its result must be read. */

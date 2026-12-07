@@ -50,6 +50,7 @@ type CustomerProfile = {
         @if (customerFilter(); as customer) {
           <p class="filter">Services for {{ customer.name }} (#{{ customer.id }}) <button type="button" class="text-link" (click)="switchTo('orders')">Clear customer filter</button></p>
         }
+        @if (database(); as db) { <p class="db-status">Database: {{ db.database.label }} · {{ db.counts.customers }} customers, {{ db.counts.orders }} services, {{ db.counts.inquiries }} inquiries, {{ db.counts.feedback }} feedback</p> }
         @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
         @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
@@ -173,6 +174,7 @@ type CustomerProfile = {
     </section>
   `,
   styles: `
+    .db-status { font-size: .85rem; color: var(--muted, #555); margin: 0 0 .75rem; }
     .notes { white-space: pre-line; }
     .feedback { display: grid; gap: .6rem; overflow-wrap: anywhere; }
     .feedback-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
@@ -224,7 +226,17 @@ export class AdminPage implements OnInit {
   private appliedQuery = '';
   private request?: AbortController;
 
-  ngOnInit() { void this.load(1); }
+  /** Which database the live site uses, so staff can check it without reading server logs. */
+  protected readonly database = signal<{ database: { label: string }; counts: { customers: number; orders: number; inquiries: number; feedback: number } } | null>(null);
+
+  ngOnInit() { void this.load(1); void this.loadDatabase(); }
+
+  private async loadDatabase() {
+    try {
+      const response = await fetch('/api/admin/status');
+      if (response.ok) this.database.set(await response.json());
+    } catch { /* the dashboard works without it */ }
+  }
 
   protected switchTo(view: 'customers' | 'inquiries' | 'orders' | 'feedback') {
     this.profileCustomer.set(null);

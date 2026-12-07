@@ -14,7 +14,7 @@ for (const backend of backends) test(`admin / admin signs in through the Client 
     await new Promise(r => server.listen(0, '127.0.0.1', r));
     return { server, base: `http://127.0.0.1:${server.address().port}` };
   };
-  const on = await listen({ builtInAdmin: { enabled: true, secret: 'test-secret' } });
+  const on = await listen({ builtInAdmin: { enabled: true, secret: 'test-secret' }, databaseInfo: { kind: backend.name, label: 'test database' } });
   const second = await listen({ builtInAdmin: { enabled: true, secret: 'test-secret' } });
   const off = await listen({ builtInAdmin: { enabled: false, secret: 'test-secret' } });
   const login = (base, email, password) => fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
@@ -30,6 +30,9 @@ for (const backend of backends) test(`admin / admin signs in through the Client 
     assert.deepEqual([portal.orders, portal.subscriptions], [[], []]);
     for (const resource of ['customers', 'orders', 'inquiries', 'feedback']) assert.equal((await get(on.base, '/api/admin/' + resource, cookie)).status, 200, resource);
     assert.equal((await get(second.base, '/api/admin/customers', cookie)).status, 200, 'another server process accepts the session');
+    const status = await (await get(on.base, '/api/admin/status', cookie)).json();
+    assert.deepEqual(status, { database: { kind: backend.name, label: 'test database' }, counts: { customers: 0, orders: 0, inquiries: 0, feedback: 0 } });
+    assert.equal((await fetch(on.base + '/api/admin/status')).status, 401, 'only administrators see it');
     assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM customers').get()).n), 0, 'nothing was written to the database');
 
     assert.equal((await login(off.base, 'admin', 'admin')).status, 401, 'ADMIN_BOOTSTRAP=0: the login is off');

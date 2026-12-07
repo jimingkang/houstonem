@@ -128,6 +128,21 @@ add your public IP address, then put the same `DB_*` lines in `.env.local` with
 certificate the connection fails with an SSL error, and `DB_SSL=false` allows it without
 TLS (the password and data then cross the internet unencrypted).
 
+## Which database is the live site using?
+
+Sign in as an administrator and open `/admin`: the line under the section buttons shows
+the database (type, name, host and user; never the password) and how many customers,
+services, inquiries and feedback entries it holds. The server log shows the same at
+startup (`Database: ...`). In production the server refuses to start when no database
+is configured, instead of quietly using a local SQLite file that the next upload would
+replace; set `ALLOW_SQLITE=1` only if you really want SQLite (it is then stored in
+`~/houstonem-data`, outside the app folder).
+
+GoDaddy Airo app hosting has separate **Preview** and **Publish** environments. Each
+can have its own environment variables and its own database, and a preview may be
+rebuilt from scratch on every deploy. Keep real data in the published environment's
+database, and check the `/admin` database line after each deploy.
+
 ## Updating the site
 
 Build a new zip, upload and extract it over the old files (your settings live in

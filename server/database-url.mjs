@@ -3,7 +3,7 @@
 // (GoDaddy: DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD) work too: without
 // DATABASE_URL, those build a MySQL connection. Without either, the server uses SQLite.
 import { openPostgres } from './postgres.mjs';
-import { openMysql } from './mysql.mjs';
+import { mysqlOptions, openMysql } from './mysql.mjs';
 
 export const isMysqlUrl = url => /^(mysql|mariadb):\/\//i.test(String(url || '').trim());
 export const databaseKind = url => isMysqlUrl(url) ? 'MySQL' : 'PostgreSQL';
@@ -29,6 +29,21 @@ export function databaseUrl(env = process.env) {
   const ssl = env.DB_SSL?.trim().toLowerCase();
   if (ssl && !['true', 'false'].includes(ssl)) throw new Error('DB_SSL must be true or false.');
   return `mysql://${enc(user)}:${enc(password)}@${host}:${port || 3306}/${enc(name)}${ssl ? '?ssl=' + ssl : ''}`;
+}
+
+/** Which database a URL points to, without the password: shown in the log and to administrators. */
+export function databaseInfo(url, schema = 'houstonem_demo') {
+  if (isMysqlUrl(url)) {
+    const o = mysqlOptions(url);
+    const where = o.socketPath ? o.socketPath : `${o.host}:${o.port}`;
+    return { kind: 'MySQL', host: o.socketPath || o.host, port: o.socketPath ? null : o.port, database: o.database, user: o.user,
+      label: `MySQL database "${o.database}" on ${where} (user ${o.user})` };
+  }
+  const u = new URL(url);
+  const database = decodeURIComponent(u.pathname.replace(/^\//, ''));
+  const host = u.hostname || 'localhost', port = Number(u.port || 5432);
+  return { kind: 'PostgreSQL', host, port, database, schema, user: decodeURIComponent(u.username),
+    label: `PostgreSQL database "${database}", schema "${schema}" on ${host}:${port} (user ${decodeURIComponent(u.username)})` };
 }
 
 export function openDatabaseUrl(url, schema = 'houstonem_demo') {

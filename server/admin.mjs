@@ -5,7 +5,7 @@ import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, 
 
 const PAGE_SIZE = 25;
 
-export async function serveAdmin(req, res, json, db, user, url, asCustomer) {
+export async function serveAdmin(req, res, json, db, user, url, asCustomer, databaseInfo = null) {
   if (!user) return json(401, { error: 'Sign in to access administration.' });
   if (!user.isAdmin) return json(403, { error: 'Administrator access is required.' });
   const removeFeedback = req.method === 'POST' && feedbackDeletePath.exec(url.pathname);
@@ -14,6 +14,12 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer) {
   if (publishFeedback) return setFeedbackPublished(req, json, db, publishFeedback[1]);
   if (req.method === 'POST') return mutateAdmin(req, json, db, url.pathname);
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
+  // Which database the live site uses (never the password), shown on the admin page.
+  if (url.pathname === '/api/admin/status') {
+    const counts = {};
+    for (const table of ['customers', 'orders', 'inquiries', 'feedback']) counts[table] = Number((await db.prepare(`SELECT count(*) AS n FROM ${table}`).get()).n);
+    return json(200, { database: databaseInfo ?? { kind: 'unknown', label: 'not reported' }, counts });
+  }
 
   const detail = /^\/api\/admin\/customers\/(\d+)$/.exec(url.pathname);
   if (detail) {

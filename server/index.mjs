@@ -3,8 +3,9 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify, parseEnv } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
-import { databaseKind, databaseUrl, openDatabaseUrl } from './database-url.mjs';
+import { join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { databaseInfo, databaseUrl, openDatabaseUrl } from './database-url.mjs';
 import { transaction } from './transactions.mjs';
 import { seedPostgresDemo } from './seed-postgres.mjs';
 import { addCustomer, openDatabase } from './db.mjs';
@@ -68,7 +69,7 @@ export function createPortalServer(db = openDatabase(), options = {}) {
       }
       const token = /(?:^|;\s*)hem_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
       const user = builtInAdmin.verify(token) || token && await db.prepare('SELECT c.id,c.email,c.name,c.company,EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin" FROM sessions s JOIN customers c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires>?').get(hash(token),Date.now());
-      if (path.startsWith('/api/admin/')) return await serveAdmin(req,res,json,db,user && asCustomer(user),url,asCustomer);
+      if (path.startsWith('/api/admin/')) return await serveAdmin(req,res,json,db,user && asCustomer(user),url,asCustomer,options.databaseInfo);
       if (path === '/api/service-orders' && req.method === 'POST') return await submitServiceOrder(req,json,db,user && !user.builtIn ? asCustomer(user) : null,{ allowSignup: () => allowSignup(req.socket.remoteAddress), startSession: (customerId, tx) => sessionCookie(res, customerId, 8 * 60 * 60, tx), clearSession: () => res.removeHeader('Set-Cookie') });
       if (path === '/api/feedback' && req.method === 'GET') return json(200,{feedback:await publicFeedback(db)});
       if (path === '/api/feedback' && req.method === 'POST') return await submitFeedback(req,json,db);
@@ -129,18 +130,31 @@ export async function startServer() {
   let db, url;
   try { url = databaseUrl(); } catch (error) { console.error('Database settings:', error.message); process.exit(1); }
   const external = Boolean(url);
-  const kind = databaseKind(url);
   const schema = process.env.DATABASE_SCHEMA || 'houstonem_demo';
+  // In production a missing database setting is an error, not a silent switch to an
+  // SQLite file that a redeploy could replace. ALLOW_SQLITE=1 (or DATA_DIR) opts in.
+  const production = process.env.NODE_ENV === 'production';
+  const sqliteChosen = Boolean(process.env.DATA_DIR || process.env.POCKETBAY_DATA_DIR || process.env.ALLOW_SQLITE === '1');
+  if (!external && production && !demo && !sqliteChosen) {
+    console.error('Database initialization failed: no database is configured. Set DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD '
+      + '(or DATABASE_URL) in the hosting panel, then restart. To use a local SQLite file instead, set ALLOW_SQLITE=1.');
+    process.exit(1);
+  }
+  // SQLite chosen in production without DATA_DIR lives outside the app folder, so uploading a new version never replaces it.
+  const sqliteDir = demo ? resolve(process.env.POCKETBAY_DATA_DIR || 'server/data', 'demo')
+    : process.env.DATA_DIR || process.env.POCKETBAY_DATA_DIR || (production ? join(homedir(), 'houstonem-data') : resolve('server/data'));
+  let info;
+  try { info = external ? databaseInfo(url, schema) : { kind: 'SQLite', file: join(sqliteDir, 'portal.sqlite'), label: `SQLite file ${join(sqliteDir, 'portal.sqlite')}` }; }
+  catch (error) { console.error('Database settings:', error.message); process.exit(1); }
   try {
-    db = external ? await openDatabaseUrl(url, schema) : demo ? openDatabase(resolve(process.env.POCKETBAY_DATA_DIR || 'server/data', 'demo')) : openDatabase();
+    db = external ? await openDatabaseUrl(url, schema) : openDatabase(sqliteDir);
     if (external && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
     if (!external && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
     if (!external && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
     if (process.env.ADMIN_BOOTSTRAP !== '0') console.warn('WARNING: the built-in test administrator admin / admin can sign in. Set ADMIN_BOOTSTRAP=0 to turn it off before going live.');
     const moved = await migrateInquiryOrders(db);
     if (moved) console.log(`Moved ${moved} project inquiries saved as orders to inquiries.`);
-    console.log(!external ? 'Database: SQLite (DATABASE_URL and DB_NAME not set)' : kind === 'MySQL' ? 'Database: MySQL (tables created if missing)'
-      : `Database: PostgreSQL, schema "${schema}" (tables created if missing)`);
+    console.log(`Database: ${info.label}${external ? ' (tables created if missing; existing data is kept)' : ''}`);
   } catch (error) {
     console.error('Database initialization failed:', error.code || error.name);
     await db?.close();
@@ -148,7 +162,7 @@ export async function startServer() {
   }
   // One process serves both the built site and /api. Hosts such as PocketBay set PORT and need 0.0.0.0.
   const port = Number(process.env.PORT || 3001), host = process.env.HOST || '0.0.0.0';
-  const server=createPortalServer(db,{staticDir:process.env.STATIC_DIR ?? 'dist/houston-em'});
+  const server=createPortalServer(db,{staticDir:process.env.STATIC_DIR ?? 'dist/houston-em',databaseInfo:info});
   server.listen(port,host,()=>console.log(`Houston EM site and API listening on http://${host}:${port}`));
   return server;
 }
