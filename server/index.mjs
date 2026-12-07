@@ -15,7 +15,7 @@ import { createChatHandler } from './chat.mjs';
 import { customerInquiries, customerOrders, migrateInquiryOrders } from './orders.mjs';
 import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
-import { orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
+import { adminOrderFilesPath, orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
 import { createFeedbackHandler, publicFeedback } from './feedback.mjs';
 import { createStaticHandler } from './static.mjs';
@@ -64,7 +64,7 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         const allowed = process.env.APP_ORIGIN ? [process.env.APP_ORIGIN] : [`http://${req.headers.host}`,`https://${req.headers.host}`];
         if (origin && !allowed.includes(origin)) return json(403,{error:'Invalid request origin.'});
         const media = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
-        const requiredMedia = reportUploadPath.test(path) || orderFilesPath.test(path) ? 'multipart/form-data' : 'application/json';
+        const requiredMedia = reportUploadPath.test(path) || orderFilesPath.test(path) || adminOrderFilesPath.test(path) ? 'multipart/form-data' : 'application/json';
         if (media !== requiredMedia) return json(415,{error:'Expected ' + requiredMedia + '.'});
       }
       const token = /(?:^|;\s*)hem_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];

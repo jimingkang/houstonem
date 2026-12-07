@@ -1,7 +1,7 @@
 import { mutateAdmin } from './admin-actions.mjs';
 import { isDbEditorPath, serveDbEditor } from './db-editor.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
-import { sendOrderFile } from './order-files.mjs';
+import { adminOrderFilesPath, sendOrderFile, uploadOrderFiles } from './order-files.mjs';
 import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, setFeedbackPublished } from './feedback.mjs';
 
 const PAGE_SIZE = 25;
@@ -14,6 +14,7 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
   if (removeFeedback) return deleteFeedback(json, db, removeFeedback[1]);
   const publishFeedback = req.method === 'POST' && feedbackPublishPath.exec(url.pathname);
   if (publishFeedback) return setFeedbackPublished(req, json, db, publishFeedback[1]);
+  if (req.method === 'POST' && adminOrderFilesPath.test(url.pathname)) return uploadOrderFiles(req, json, db, user, url.pathname, { lab: true });
   if (req.method === 'POST') return mutateAdmin(req, json, db, url.pathname);
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
   // Which database the live site uses (never the password), shown on the admin page.

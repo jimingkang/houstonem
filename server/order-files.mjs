@@ -1,6 +1,8 @@
 // Files a client attaches to a quote request or order: sample photos, drawings,
 // data sheets, previous results. Stored in the database next to the order.
 export const orderFilesPath = /^\/api\/orders\/([a-zA-Z0-9_-]{1,100})\/files$/;
+/** The lab attaches report results to one service: POST /api/admin/orders/:id/files. */
+export const adminOrderFilesPath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/files$/;
 const orderFilePath = /^\/api\/(?:admin\/)?orders\/([a-zA-Z0-9_-]{1,100})\/files\/(\d+)$/;
 export const MAX_FILE = 20 * 1024 * 1024;
 const MAX_FILES_PER_UPLOAD = 5;
@@ -34,12 +36,17 @@ async function readBody(req, limit) {
   return Buffer.concat(chunks, size);
 }
 
-/** POST /api/orders/:id/files — the signed-in client adds files to one of their own orders. */
-export async function uploadOrderFiles(req, json, db, user, path) {
-  const orderId = orderFilesPath.exec(path)[1];
-  const order = await db.prepare('SELECT status FROM orders WHERE id=? AND customer_id=?').get(orderId, user.id);
+/**
+ * POST /api/orders/:id/files — the signed-in client adds files to one of their own orders.
+ * With lab: true (admin only) the files are the lab's report results for that service; they are
+ * stored in the database like every order file, so a redeploy or a temporary disk never loses them.
+ */
+export async function uploadOrderFiles(req, json, db, user, path, { lab = false } = {}) {
+  const orderId = (lab ? adminOrderFilesPath : orderFilesPath).exec(path)[1];
+  const order = lab ? await db.prepare('SELECT status FROM orders WHERE id=?').get(orderId)
+    : await db.prepare('SELECT status FROM orders WHERE id=? AND customer_id=?').get(orderId, user.id);
   if (!order) return json(404, { error: 'Order not found.' });
-  if (order.status === 'Cancelled') return json(409, { error: 'Files cannot be added to a cancelled order.' });
+  if (!lab && order.status === 'Cancelled') return json(409, { error: 'Files cannot be added to a cancelled order.' });
   const bytes = await readBody(req, MAX_FILES_PER_UPLOAD * MAX_FILE + 256 * 1024);
   if (!bytes) return json(413, { error: 'The upload is too large. Each file can be up to 20 MB.' });
   let data;
@@ -60,7 +67,7 @@ export async function uploadOrderFiles(req, json, db, user, path) {
   for (const file of files) {
     const extension = /\.([a-z0-9]{1,5})$/i.exec(file.name)[1].toLowerCase();
     await db.prepare('INSERT INTO order_files(order_id,uploaded_by,filename,mime,size,content,created_at) VALUES(?,?,?,?,?,?,?)')
-      .run(orderId, 'customer', safeName(file.name), TYPES[extension], file.size, Buffer.from(await file.arrayBuffer()), now);
+      .run(orderId, lab ? 'lab' : 'customer', safeName(file.name), TYPES[extension], file.size, Buffer.from(await file.arrayBuffer()), now);
   }
   return json(201, { uploaded: files.length });
 }

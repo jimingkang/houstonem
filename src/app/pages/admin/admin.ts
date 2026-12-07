@@ -155,6 +155,14 @@ type CustomerProfile = {
         }
       }
       <ng-template #orderStatus let-order>
+        <div class="service-reports">
+          <strong>Reports for this service</strong>
+          @if (labFiles(order).length) { <ul>@for (file of labFiles(order); track file.id) { <li><a [href]="'/api/admin/orders/' + order.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB · {{ file.created_at.slice(0, 10) }}</li> }</ul> } @else { <p class="muted">No report uploaded for this service yet.</p> }
+          <form class="status-form" (submit)="$event.preventDefault(); uploadServiceReport(order.id, serviceReport)">
+            <label>Upload report (PDF or other files, up to 5 at a time, 20 MB each)<input #serviceReport type="file" multiple required accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"></label>
+            <button type="submit" class="btn btn-outline" [disabled]="saving()">Upload report</button>
+          </form>
+        </div>
         @if (order.status === 'Awaiting lab confirmation') {
           <form class="status-form" (submit)="$event.preventDefault(); setPrice(order.id, priceInput.value)">
             <label>Price shown to the client (USD)<input #priceInput type="number" min="0" max="1000000" step="0.01" required [value]="order.subtotal_cents / 100"></label>
@@ -182,6 +190,8 @@ type CustomerProfile = {
     .rating { color: #e0a100; font-size: 1.15rem; letter-spacing: .05em; white-space: nowrap; }
     .rating .dim { color: var(--line); }
     .feedback .publish { width: fit-content; }
+    .service-reports { border: 1px solid var(--line); background: #f6f9f6; padding: .6rem; margin-top: .6rem; font-size: .85rem; }
+    .service-reports ul { margin: .4rem 0 0; }
     .muted { color: var(--muted); font-size: .85rem; }
     .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
     .btn-danger { background: #b3261e; color: #fff; border: 1px solid #b3261e; }
@@ -306,6 +316,23 @@ export class AdminPage implements OnInit {
       input.value = '';
       this.fileChosen.set(false);
     }
+  }
+
+  protected labFiles(order: Pick<Order, 'files'>) {
+    return (order.files ?? []).filter(file => file.uploaded_by === 'lab');
+  }
+
+  protected async uploadServiceReport(orderId: string, input: HTMLInputElement) {
+    const files = [...(input.files ?? [])];
+    if (!files.length) return;
+    if (files.length > 5 || files.some(file => file.size > 20 * 1024 * 1024)) {
+      this.notice.set('');
+      this.actionError.set('Upload up to 5 files at a time, each no larger than 20 MB.');
+      return;
+    }
+    const body = new FormData();
+    for (const file of files) body.append('files', file);
+    if (await this.save('orders/' + encodeURIComponent(orderId) + '/files', body, 'Report uploaded. The client can download it in this service.')) input.value = '';
   }
 
   protected async setPrice(orderId: string, value: string) {

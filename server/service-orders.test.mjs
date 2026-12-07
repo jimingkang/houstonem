@@ -265,6 +265,17 @@ for (const backend of backends) test('project inquiries are managed apart from o
     assert.equal((await adminPost(`orders/${requested.id}/status`, { status: 'Confirmed - awaiting payment' })).status, 200);
     assert.equal((await mine()).quoted_total, 1234.5);
     assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: 1 })).status, 409, 'confirmation fixes the price');
+    // The lab attaches report results to this service; the client sees and downloads them.
+    const report = new FormData();
+    report.append('files', new File(['%PDF-1.4 results'], 'EDS results.pdf'));
+    const adminUpload = (body, extra = staffCookie) => fetch(base + `/api/admin/orders/${requested.id}/files`, { method: 'POST', headers: { Cookie: extra }, body });
+    assert.equal((await adminUpload(report, cookie)).status, 403, 'clients cannot upload as the lab');
+    assert.equal((await adminUpload(report)).status, 201);
+    const labFile = (await mine()).files.find(file => file.uploaded_by === 'lab');
+    assert.equal(labFile.filename, 'eds results.pdf'.replace('eds results', 'EDS results'));
+    const download = await fetch(base + `/api/orders/${requested.id}/files/${labFile.id}`, { headers: { Cookie: cookie } });
+    assert.equal(download.status, 200);
+    assert.equal(await download.text(), '%PDF-1.4 results');
     await db.prepare("INSERT INTO order_files(order_id,uploaded_by,filename,mime,size,content,created_at) VALUES(?,?,?,?,?,?,?)").run(requested.id,'customer','a.pdf','application/pdf',3,Buffer.from('pdf'),'2026-12-07');
     assert.equal((await adminPost(`orders/${requested.id}/delete`, {})).status, 200);
     assert.equal((await mine()), undefined, 'a deleted service is gone from the portal');
