@@ -123,16 +123,16 @@ export async function mutateAdmin(req, json, db, path) {
       return json(200, { status: body.status });
     }
 
-    // The one price the client sees: set while the order awaits confirmation, fixed once confirmed.
+    // The one price the client sees: saving it moves the order to "Price set" (the client sees it), fixed once confirmed.
     if (priceFor) {
       const body = await readJson(req);
       const cents = Math.round(Number(body?.totalUsd) * 100);
       if (typeof body?.totalUsd !== 'number' || !Number.isSafeInteger(cents) || cents < 0 || cents > 100_000_000) return json(400, { error: 'Enter a price between $0 and $1,000,000.' });
-      const result = await db.prepare("UPDATE orders SET subtotal_cents=? WHERE id=? AND status='Awaiting lab confirmation'").run(cents, priceFor[1]);
+      const result = await db.prepare("UPDATE orders SET subtotal_cents=?, status='Price set' WHERE id=? AND status IN ('Awaiting lab confirmation','Price set')").run(cents, priceFor[1]);
       if (!Number(result?.changes ?? result?.rowCount ?? 0)) {
-        return await db.prepare('SELECT 1 FROM orders WHERE id=?').get(priceFor[1]) ? json(409, { error: 'The price can change only while the order awaits lab confirmation.' }) : json(404, { error: 'Order not found.' });
+        return await db.prepare('SELECT 1 FROM orders WHERE id=?').get(priceFor[1]) ? json(409, { error: 'The price can change only before the order is confirmed.' }) : json(404, { error: 'Order not found.' });
       }
-      return json(200, { subtotal_cents: cents });
+      return json(200, { subtotal_cents: cents, status: 'Price set' });
     }
 
     if (order) {

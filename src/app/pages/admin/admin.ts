@@ -143,7 +143,7 @@ type CustomerProfile = {
                   @if (contactPreference(order.notes); as contact) { <div><dt>Preferred contact</dt><dd><strong>{{ contact.method }}</strong>@if (contact.method === 'Phone' && contact.phone) { · <a [href]="'tel:' + contact.phone">{{ contact.phone }}</a> } @else if (contact.method === 'Email') { · <a [href]="'mailto:' + order.shipping_email">{{ order.shipping_email }}</a> } @else if (contact.phone) { · Phone {{ contact.phone }} }</dd></div> }
                   @if (order.notes) { <div><dt>Project and order notes</dt><dd class="notes">{{ order.notes }}</dd></div> }</dl>
                   <h2>Items</h2><ul>@for (item of order.items; track $index) { <li>{{ item.name }} × {{ item.quantity }} @if (item.unit) { ({{ item.unit === 'sample' ? 'specimen' : item.unit }}) }</li> } @empty { <li>General project inquiry: no service chosen yet.</li> }</ul>
-                  <h2>Client files</h2>@if (order.files?.length) { <ul>@for (file of order.files; track file.id) { <li><a [href]="'/api/admin/orders/' + order.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB · {{ file.uploaded_by === 'lab' ? 'lab' : 'client' }} · {{ file.created_at.slice(0, 10) }}</li> }</ul> } @else { <p>No files uploaded.</p> }
+                  <h2>Client files</h2>@if (clientFiles(order).length) { <ul>@for (file of clientFiles(order); track file.id) { <li><a [href]="'/api/admin/orders/' + order.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB · {{ file.created_at.slice(0, 10) }}</li> }</ul> } @else { <p>No files uploaded.</p> }
                   <ng-container [ngTemplateOutlet]="orderStatus" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container>
                 </div>
               </details>
@@ -155,6 +155,19 @@ type CustomerProfile = {
         }
       }
       <ng-template #orderStatus let-order>
+        @if (!priceEditable(order.status)) { <p class="muted">Price shown to the client: {{ money(order.subtotal_cents / 100) }} USD</p> }
+        @if (nextStatuses(order.status).length) {
+          <form class="status-form" (submit)="$event.preventDefault(); changeStatus(order.id, nextStatus.value, priceInput.value)">
+            <label [hidden]="!priceEditable(order.status)">Price shown to the client (USD)<input #priceInput type="number" min="0" max="1000000" step="0.01" [value]="order.subtotal_cents / 100" (input)="priceInput.value !== '' && (nextStatus.value = 'Price set')"></label>
+            <label>Update order status<select #nextStatus required>
+              <option value="">Choose a status</option>
+              @for (status of nextStatuses(order.status); track status) { <option [value]="status">{{ status }}</option> }
+            </select></label>
+            <button type="submit" class="btn btn-outline" [disabled]="saving()">Save status</button>
+            @if (statusErrorFor() === order.id && actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
+          </form>
+        }
+        <div class="danger">@if (confirmDelete() === order.id) { <span>Delete this service for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('orders', order.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> } } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(order.id)">Delete service</button> }</div>
         <div class="service-reports">
           <strong>Reports for this service</strong>
           @if (labFiles(order).length) { <ul>@for (file of labFiles(order); track file.id) { <li><a [href]="'/api/admin/orders/' + order.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB · {{ file.created_at.slice(0, 10) }}</li> }</ul> } @else { <p class="muted">No report uploaded for this service yet.</p> }
@@ -163,22 +176,6 @@ type CustomerProfile = {
             <button type="submit" class="btn btn-outline" [disabled]="saving()">Upload report</button>
           </form>
         </div>
-        @if (order.status === 'Awaiting lab confirmation') {
-          <form class="status-form" (submit)="$event.preventDefault(); setPrice(order.id, priceInput.value)">
-            <label>Price shown to the client (USD)<input #priceInput type="number" min="0" max="1000000" step="0.01" required [value]="order.subtotal_cents / 100"></label>
-            <button type="submit" class="btn btn-outline" [disabled]="saving()">Save price</button>
-          </form>
-        } @else { <p class="muted">Price shown to the client: {{ money(order.subtotal_cents / 100) }} USD</p> }
-        @if (nextStatuses(order.status).length) {
-          <form class="status-form" (submit)="$event.preventDefault(); changeStatus(order.id, nextStatus.value)">
-            <label>Update order status<select #nextStatus required>
-              <option value="">Choose a status</option>
-              @for (status of nextStatuses(order.status); track status) { <option [value]="status">{{ status }}</option> }
-            </select></label>
-            <button type="submit" class="btn btn-outline" [disabled]="saving()">Save status</button>
-          </form>
-        }
-        <div class="danger">@if (confirmDelete() === order.id) { <span>Delete this service for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('orders', order.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> } } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(order.id)">Delete service</button> }</div>
       </ng-template>
     </section>
   `,
@@ -190,7 +187,7 @@ type CustomerProfile = {
     .rating { color: #e0a100; font-size: 1.15rem; letter-spacing: .05em; white-space: nowrap; }
     .rating .dim { color: var(--line); }
     .feedback .publish { width: fit-content; }
-    .service-reports { border: 1px solid var(--line); background: #f6f9f6; padding: .6rem; margin-top: .6rem; font-size: .85rem; }
+    .service-reports { margin-top: 1rem; border: 1px solid var(--line); background: #f6f9f6; padding: .6rem; font-size: .85rem; }
     .service-reports ul { margin: .4rem 0 0; }
     .muted { color: var(--muted); font-size: .85rem; }
     .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
@@ -295,7 +292,7 @@ export class AdminPage implements OnInit {
   }
 
   protected nextStatuses(status: string): readonly string[] {
-    if (status === 'Awaiting lab confirmation') return ['Confirmed - awaiting payment', 'Cancelled'];
+    if (status === 'Awaiting lab confirmation' || status === 'Price set') return ['Price set', 'Confirmed - awaiting payment', 'Cancelled'];
     if (status === 'Confirmed - awaiting payment') return ['Fulfilled', 'Cancelled'];
     return [];
   }
@@ -318,6 +315,10 @@ export class AdminPage implements OnInit {
     }
   }
 
+  protected clientFiles(order: Pick<Order, 'files'>) {
+    return (order.files ?? []).filter(file => file.uploaded_by !== 'lab');
+  }
+
   protected labFiles(order: Pick<Order, 'files'>) {
     return (order.files ?? []).filter(file => file.uploaded_by === 'lab');
   }
@@ -335,11 +336,7 @@ export class AdminPage implements OnInit {
     if (await this.save('orders/' + encodeURIComponent(orderId) + '/files', body, 'Report uploaded. The client can download it in this service.')) input.value = '';
   }
 
-  protected async setPrice(orderId: string, value: string) {
-    const totalUsd = Number(value);
-    if (value === '' || !Number.isFinite(totalUsd) || totalUsd < 0) return;
-    await this.save('orders/' + encodeURIComponent(orderId) + '/price', { totalUsd }, 'Price saved. The client sees it once you confirm the order.');
-  }
+  protected priceEditable(status: string) { return status === 'Awaiting lab confirmation' || status === 'Price set'; }
 
   protected readonly confirmDelete = signal<string | null>(null);
   protected async remove(kind: 'orders' | 'inquiries' | 'feedback', id: string) {
@@ -355,8 +352,21 @@ export class AdminPage implements OnInit {
     await this.save('inquiries/' + encodeURIComponent(inquiryId) + '/status', { status }, status === 'Closed' ? 'Inquiry closed.' : 'Inquiry reopened.');
   }
 
-  protected async changeStatus(orderId: string, status: string) {
+  protected readonly statusErrorFor = signal<string | null>(null);
+  protected async changeStatus(orderId: string, status: string, price = '') {
     if (!status) return;
+    this.statusErrorFor.set(orderId);
+    if (status === 'Price set') {
+      // Saving a price is the "Price set" status: one request stores the price and moves the order there.
+      const totalUsd = Number(price);
+      if (price === '' || !Number.isFinite(totalUsd) || totalUsd < 0) {
+        this.notice.set('');
+        this.actionError.set('Enter the price shown to the client to set the status to Price set.');
+        return;
+      }
+      await this.save('orders/' + encodeURIComponent(orderId) + '/price', { totalUsd }, 'Price set. The client now sees this price.');
+      return;
+    }
     await this.save('orders/' + encodeURIComponent(orderId) + '/status', { status }, 'Order status updated.');
   }
 

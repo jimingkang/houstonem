@@ -40,7 +40,7 @@ export async function customerOrders(db, customerId, orderId = null, { internal 
   }));
 }
 
-const PRICED_STATUSES = ['Confirmed - awaiting payment', 'Paid', 'Fulfilled'];
+const PRICED_STATUSES = ['Price set', 'Confirmed - awaiting payment', 'Paid', 'Fulfilled'];
 async function orderTotal(db, id) {
   const row = await db.prepare('SELECT subtotal_cents FROM orders WHERE id=?').get(id);
   return row ? Number(row.subtotal_cents) / 100 : null;
@@ -59,6 +59,7 @@ export function orderItems(db, id) {
 export async function updateOrderStatus(db,id,next) {
   const transitions = new Map([
     ['Awaiting lab confirmation',['Confirmed - awaiting payment','Cancelled']],
+    ['Price set',['Confirmed - awaiting payment','Cancelled']],
     ['Confirmed - awaiting payment',['Fulfilled','Cancelled']],
   ]);
   return transaction(db, async tx => {

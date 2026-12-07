@@ -261,7 +261,8 @@ for (const backend of backends) test('project inquiries are managed apart from o
     assert.equal((await mine()).quoted_total, null, 'no price before the lab confirms');
     assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: -1 })).status, 400);
     assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: 1234.5 })).status, 200);
-    assert.equal((await mine()).quoted_total, null);
+    assert.equal((await mine()).status, 'Price set', 'saving a price sets the status');
+    assert.equal((await mine()).quoted_total, 1234.5, 'the client sees the price once it is set');
     assert.equal((await adminPost(`orders/${requested.id}/status`, { status: 'Confirmed - awaiting payment' })).status, 200);
     assert.equal((await mine()).quoted_total, 1234.5);
     assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: 1 })).status, 409, 'confirmation fixes the price');

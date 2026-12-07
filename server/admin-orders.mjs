@@ -5,7 +5,7 @@ import { transaction } from './transactions.mjs';
 import { MAX_ORDER_CENTS, orderItems } from './orders.mjs';
 
 // Every order status, in lifecycle order. Transitions between them live in updateOrderStatus (orders.mjs).
-export const ORDER_STATUSES = ['Awaiting lab confirmation', 'Confirmed - awaiting payment', 'Paid', 'Fulfilled', 'Cancelled'];
+export const ORDER_STATUSES = ['Awaiting lab confirmation', 'Price set', 'Confirmed - awaiting payment', 'Paid', 'Fulfilled', 'Cancelled'];
 export const EDITABLE_ITEMS_STATUS = 'Awaiting lab confirmation';
 
 export const adminOrderPath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})$/;
