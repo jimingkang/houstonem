@@ -4,13 +4,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDatabase, addCustomer } from './db.mjs';
+import { backends } from './test-backends.mjs';
 import { createPortalServer } from './index.mjs';
 
-test('clients send feedback and only administrators list and delete it', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'hem-feedback-')); const db = openDatabase(dir);
-  const staff = addCustomer(db, 'staff@example.com', 'Staff-password-123', 'Staff', 'HEM');
-  db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
-  addCustomer(db, 'client@example.com', 'Client-password-123', 'Client', 'Acme');
+for (const backend of backends) test('clients send feedback and only administrators list and delete it' + ` (${backend.name})`, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hem-feedback-')); const db = await backend.open(dir);
+  const staff = await addCustomer(db, 'staff@example.com', 'Staff-password-123', 'Staff', 'HEM');
+  await db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
+  await addCustomer(db, 'client@example.com', 'Client-password-123', 'Client', 'Acme');
   const server = createPortalServer(db); await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (path, body, headers = {}) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
@@ -23,7 +24,7 @@ test('clients send feedback and only administrators list and delete it', async (
     assert.equal((await post('/api/feedback', { ...good, comments: '  ' })).status, 400);
     assert.equal((await post('/api/feedback', { ...good, website: 'spam.example' })).status, 201);
     assert.equal((await post('/api/feedback', good, { Origin: 'https://evil.example' })).status, 403);
-    assert.equal(db.prepare('SELECT count(*) AS n FROM feedback').get().n, 1);
+    assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM feedback').get()).n), 1);
 
     assert.equal((await fetch(base + '/api/admin/feedback')).status, 401);
     assert.equal((await fetch(base + '/api/admin/feedback', { headers: { Cookie: await login('client@example.com') } })).status, 403);
@@ -51,7 +52,7 @@ test('clients send feedback and only administrators list and delete it', async (
 
     for (let i = 0; i < 10; i++) await post('/api/feedback', good);
     assert.equal((await post('/api/feedback', good)).status, 429);
-  } finally { server.close(); db.close(); rmSync(dir, { recursive: true, force: true }); }
+  } finally { await new Promise(r => server.close(r)); await db.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('feedback tables from before the publish option gain the new columns', async () => {

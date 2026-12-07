@@ -4,16 +4,17 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { openDatabase, addCustomer } from './db.mjs';
+import { addCustomer } from './db.mjs';
+import { backends } from './test-backends.mjs';
 import { createPortalServer } from './index.mjs';
 
-test('clients attach files to their own orders and the lab can read them', async () => {
+for (const backend of backends) test('clients attach files to their own orders and the lab can read them' + ` (${backend.name})`, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hem-order-files-'));
-  const db = openDatabase(dir);
-  addCustomer(db, 'buyer@example.com', 'buyer-password-123', 'Buyer', 'Buyer Inc');
-  addCustomer(db, 'other@example.com', 'other-password-123', 'Other', 'Other Inc');
-  const staff = addCustomer(db, 'admin@example.com', 'admin-password-123', 'Lab', 'HEM');
-  db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
+  const db = await backend.open(dir);
+  await addCustomer(db, 'buyer@example.com', 'buyer-password-123', 'Buyer', 'Buyer Inc');
+  await addCustomer(db, 'other@example.com', 'other-password-123', 'Other', 'Other Inc');
+  const staff = await addCustomer(db, 'admin@example.com', 'admin-password-123', 'Lab', 'HEM');
+  await db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
   const server = createPortalServer(db);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -65,7 +66,7 @@ test('clients attach files to their own orders and the lab can read them', async
     assert.equal((await fetch(`${base}/api/admin/orders/${order.id}/files/${mine.files[0].id}`, { headers: { Cookie: buyer } })).status, 403);
   } finally {
     await new Promise(resolve => server.close(resolve));
-    db.close();
+    await db.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

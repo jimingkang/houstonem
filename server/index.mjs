@@ -4,7 +4,7 @@ import { promisify, parseEnv } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { openPostgres } from './postgres.mjs';
+import { databaseKind, openDatabaseUrl } from './database-url.mjs';
 import { transaction } from './transactions.mjs';
 import { seedPostgresDemo } from './seed-postgres.mjs';
 import { addCustomer, openDatabase } from './db.mjs';
@@ -106,7 +106,9 @@ export function createPortalServer(db = openDatabase(), options = {}) {
     } catch (error) { console.error(error); if (!res.headersSent) json(500,{error:'Unable to complete request. Please try again.'}); else res.end(); }
   });
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Opens the database and starts serving the site and /api. `npm start` runs this
+// file directly; hosts that load a CommonJS startup file (cPanel) call it from app.cjs.
+export async function startServer() {
   // Node's --env-file preserves inherited empty variables; use local values for those.
   if (existsSync('.env.local')) {
     for (const [key,value] of Object.entries(parseEnv(readFileSync('.env.local','utf8')))) {
@@ -117,16 +119,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   // Demo startup always uses a separate database directory, even if DATA_DIR is set.
   const demo = existsSync('deploy/pocketbay-demo.enabled');
   let db;
-  const postgres = Boolean(process.env.DATABASE_URL);
+  const external = Boolean(process.env.DATABASE_URL?.trim());
+  const kind = databaseKind(process.env.DATABASE_URL);
   const schema = process.env.DATABASE_SCHEMA || 'houstonem_demo';
   try {
-    db = postgres ? await openPostgres(process.env.DATABASE_URL, schema) : demo ? openDatabase(resolve(process.env.POCKETBAY_DATA_DIR || 'server/data', 'demo')) : openDatabase();
-    if (postgres && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
-    if (!postgres && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
-    if (!postgres && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
+    db = external ? await openDatabaseUrl(process.env.DATABASE_URL, schema) : demo ? openDatabase(resolve(process.env.POCKETBAY_DATA_DIR || 'server/data', 'demo')) : openDatabase();
+    if (external && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
+    if (!external && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
+    if (!external && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
     const moved = await migrateInquiryOrders(db);
     if (moved) console.log(`Moved ${moved} project inquiries saved as orders to inquiries.`);
-    console.log(postgres ? `Database: PostgreSQL, schema "${schema}" (tables created if missing)` : 'Database: SQLite (DATABASE_URL not set)');
+    console.log(!external ? 'Database: SQLite (DATABASE_URL not set)' : kind === 'MySQL' ? 'Database: MySQL (tables created if missing)'
+      : `Database: PostgreSQL, schema "${schema}" (tables created if missing)`);
   } catch (error) {
     console.error('Database initialization failed:', error.code || error.name);
     await db?.close();
@@ -136,4 +140,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const port = Number(process.env.PORT || 3001), host = process.env.HOST || '0.0.0.0';
   const server=createPortalServer(db,{staticDir:process.env.STATIC_DIR ?? 'dist/houston-em'});
   server.listen(port,host,()=>console.log(`Houston EM site and API listening on http://${host}:${port}`));
+  return server;
 }
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await startServer();

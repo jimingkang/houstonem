@@ -62,7 +62,7 @@ export async function updateOrderStatus(db,id,next) {
     ['Confirmed - awaiting payment',['Fulfilled','Cancelled']],
   ]);
   return transaction(db, async tx => {
-    const lock = tx.dialect === 'postgres' ? ' FOR UPDATE' : '';
+    const lock = tx.dialect ? ' FOR UPDATE' : '';
     const order = await tx.prepare('SELECT status FROM orders WHERE id=?' + lock).get(id);
     if (!order) throw Error('Order not found.');
     if (order.status === next) return;
@@ -94,7 +94,7 @@ export async function migrateInquiryOrders(db) {
   let moved = 0;
   for (const order of legacy) {
     await transaction(db, async tx => {
-      if (tx.dialect === 'postgres') {
+      if (tx.dialect) {
         const paid = await tx.prepare("SELECT 1 AS found FROM information_schema.tables WHERE table_name='order_payments' AND table_schema=current_schema()").get();
         if (paid && await tx.prepare('SELECT 1 FROM order_payments WHERE order_id=?').get(order.id)) return;
       } else if (await tx.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='order_payments'").get()

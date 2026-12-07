@@ -108,7 +108,7 @@ async function paymentDue(tx, orderId) {
 // Unknown (for example deleted) orders are logged and ignored.
 export async function markOrderPaid(db, { orderId, amountCents, currency, reference, sessionId, provider }) {
   return transaction(db, async tx => {
-    const lock = tx.dialect === 'postgres' ? ' FOR UPDATE' : '';
+    const lock = tx.dialect ? ' FOR UPDATE' : '';
     const order = await tx.prepare('SELECT status FROM orders WHERE id=?' + lock).get(orderId);
     const due = order && await paymentDue(tx, orderId);
     if (!order || !due) { console.error('Payment received for an unknown order:', orderId, reference); return 'unknown'; }

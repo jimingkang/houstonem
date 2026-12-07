@@ -124,7 +124,7 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
   } catch (error) {
     if (account?.createAccount) clearSession();
     // Two requests racing for the same email: the UNIQUE constraint decides.
-    if (account?.createAccount && /unique|23505/i.test(`${error?.code} ${error?.message}`)) return json(409, { error: EMAIL_TAKEN });
+    if (account?.createAccount && /unique|23505|ER_DUP_ENTRY/i.test(`${error?.code} ${error?.message}`)) return json(409, { error: EMAIL_TAKEN });
     throw error;
   }
   if (result.status === 'email-taken') return json(409, { error: EMAIL_TAKEN });

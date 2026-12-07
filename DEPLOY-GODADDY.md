@@ -1,0 +1,111 @@
+# Deploying to GoDaddy cPanel hosting (MySQL)
+
+cPanel hosting offers MySQL but not PostgreSQL. The server uses MySQL when
+`DATABASE_URL` starts with `mysql://`, and creates every table it needs on startup.
+
+What you need: a cPanel plan whose cPanel home page has **Setup Node.js App**
+(under Software), with Node.js **22 or newer** in its version list. Without that tool
+the plan cannot run Node.js, and the site needs a VPS instead.
+
+## 1. Export the data from PostgreSQL (on the Mac)
+
+In the project folder, with your local PostgreSQL running:
+
+```sh
+npm install
+npm run db:export-mysql -- \
+  --from postgres://ithoustonem:ithoustonem@localhost:5432/ithoustonem \
+  --schema houstonem_demo --out houstonem-mysql.sql
+gzip -k houstonem-mysql.sql      # phpMyAdmin also accepts houstonem-mysql.sql.gz
+```
+
+The file creates the tables and inserts every row (accounts, orders, inquiries,
+feedback, reports and their PDFs). Passwords stay hashed and keep working.
+The `houstonem_demo` schema can hold the demo accounts `test`/`test` and `admin`/`admin`:
+delete them or change their passwords before the site goes live.
+
+## 2. Create the MySQL database (cPanel)
+
+1. cPanel > **Databases > MySQL Databases**.
+2. **Create New Database**, for example `houstonem`. cPanel adds your account prefix,
+   so the real name looks like `cpuser_houstonem`.
+3. **Add New User**, for example `hem`, with a strong password (real name `cpuser_hem`).
+4. **Add User To Database**: pick the user and the database, tick **ALL PRIVILEGES**.
+
+## 3. Import the data (phpMyAdmin)
+
+1. cPanel > **Databases > phpMyAdmin**, and click the new database on the left.
+2. **Import** > choose `houstonem-mysql.sql.gz` (or the `.sql`) > **Import**.
+3. The database should now list 12 tables and a `users` view.
+
+If the file is larger than phpMyAdmin's upload limit, copy straight into the database
+instead: cPanel > **Remote MySQL**, add your Mac's IP address, then run on the Mac
+`npm run db:export-mysql -- --from postgres://... --schema houstonem_demo --to "mysql://cpuser_hem:PASSWORD@YOUR-DOMAIN:3306/cpuser_houstonem?ssl=false"`
+(GoDaddy's MySQL may not offer TLS; remove the IP from Remote MySQL afterwards).
+
+## 4. Upload the code
+
+Upload the project to a folder in your home directory **outside** `public_html`,
+for example `/home/cpuser/houstonem`, with cPanel **File Manager** (upload a zip, then
+Extract) or cPanel **Git Version Control**. Include `dist/`, `server/`, `app.cjs`,
+`package.json` and `package-lock.json`. Do not upload `node_modules` or `.env.local`.
+
+## 5. Create the Node.js app (cPanel > Setup Node.js App)
+
+**Create Application** with:
+
+| Field | Value |
+| --- | --- |
+| Node.js version | the newest 22.x or later |
+| Application mode | Production |
+| Application root | `houstonem` |
+| Application URL | your domain, for example `houstonem.com` |
+| Application startup file | `app.cjs` |
+
+Environment variables (**Add Variable**):
+
+| Name | Value |
+| --- | --- |
+| `DATABASE_URL` | `mysql://cpuser_hem:PASSWORD@localhost:3306/cpuser_houstonem` |
+| `APP_ORIGIN` | `https://houstonem.com` |
+| `NODE_ENV` | `production` |
+
+If the password has characters such as `@ : / ? # %`, write them URL-encoded in
+`DATABASE_URL` (`@` is `%40`, `#` is `%23`, `%` is `%25`).
+
+Click **Create**, then **Run NPM Install**. If the install runs out of memory (it
+also installs the Angular build tools), copy the "Enter to the virtual environment"
+command shown at the top of the page, run it in cPanel **Terminal**, then
+`npm ci --omit=dev`. Click **Restart**.
+
+## 6. Check it
+
+Open the site. In File Manager, `houstonem/stderr.log` (or the log path shown by
+Setup Node.js App) should contain `Database: MySQL (tables created if missing)`.
+`Database initialization failed: ER_ACCESS_DENIED_ERROR` means the user, password or
+database name in `DATABASE_URL` is wrong, or the user was not added to the database.
+
+To create an administrator, open cPanel **Terminal**, enter the virtual environment
+(the command from step 5), then:
+
+```sh
+cd ~/houstonem
+read -s -p 'New administrator password: ' CUSTOMER_PASSWORD; echo; export CUSTOMER_PASSWORD
+DATABASE_URL='mysql://cpuser_hem:PASSWORD@localhost:3306/cpuser_houstonem' \
+  npm run portal:manage -- admin-create you@houstonem.com "Your Name" "Houston EM"
+unset CUSTOMER_PASSWORD
+```
+
+## Updating the site
+
+Upload the changed files (usually `dist/` and `server/`), run **Run NPM Install** if
+`package.json` changed, then **Restart** the app. Tables are never dropped; new
+tables are created on startup.
+
+## Notes
+
+- Report PDFs are stored in MySQL. Uploads near the 25 MB limit need the server's
+  `max_allowed_packet` to be at least that size; shared hosting is often 16 MB or more.
+- The AI assistant needs a local Ollama server, which shared hosting does not have; it
+  answers with a "not available" message there.
+- Back up with phpMyAdmin > Export, or cPanel > Backup.

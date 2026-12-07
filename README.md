@@ -24,6 +24,10 @@ npm start
 
 SQLite is initialized automatically at `server/data/portal.sqlite`. Set `DATA_DIR` to change its directory. Private reports are stored as BLOBs in SQLite and are never served from the public folder. Back up the database using SQLite's backup tools (including WAL handling); do not copy a live database file alone.
 
+### PostgreSQL or MySQL
+
+Set `DATABASE_URL` to use a database server instead of SQLite: `postgres://user:pass@host:5432/db` (schema `DATABASE_SCHEMA`, default `houstonem_demo`) or `mysql://user:pass@host:3306/db` (tested on MySQL 8; MySQL 5.7 and MariaDB should also work). Tables are created on startup; `npm run db:init` does the same on its own. `npm run db:export-mysql` copies PostgreSQL data to MySQL. For cPanel hosting such as GoDaddy, see [DEPLOY-GODADDY.md](DEPLOY-GODADDY.md).
+
 ## Customer and report management
 
 Accounts are provisioned by the laboratory; there is no public self-registration. In local development, API startup automatically creates the test customer `test` / `test` if missing. It is not auto-created when `NODE_ENV=production`; remove the test account before using a development database in production. Supply a unique password with at least 12 characters via the environment. To avoid writing a password into shell history, read it interactively first (zsh):
@@ -52,6 +56,13 @@ Account provisioning, subscription changes and PDF publishing use the management
 ```sh
 npm run test:api
 npm run build
+```
+
+To run the database tests against MySQL and PostgreSQL too, point them at disposable test databases (they drop their tables first):
+
+```sh
+MYSQL_TEST_URL=mysql://user:pass@127.0.0.1:3306/hem_test \
+POSTGRES_TEST_URL=postgres://user:pass@localhost:5432/db npm run test:api:all
 ```
 
 API integration tests cover login, private downloads, cross-customer isolation, logout, expired sessions, invalid origins and login throttling.

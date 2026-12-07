@@ -90,7 +90,7 @@ export async function mutateAdmin(req, json, db, path) {
     // Deleting removes the record for good. Paid services stay as financial records.
     if (deleteOrder) {
       const result = await transaction(db, async tx => {
-        const lock = tx.dialect === 'postgres' ? ' FOR UPDATE' : '';
+        const lock = tx.dialect ? ' FOR UPDATE' : '';
         const found = await tx.prepare('SELECT status FROM orders WHERE id=?' + lock).get(deleteOrder[1]);
         if (!found) return 404;
         if (found.status === 'Paid') return 409;

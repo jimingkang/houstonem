@@ -4,22 +4,23 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { openDatabase, addCustomer } from './db.mjs';
+import { addCustomer } from './db.mjs';
+import { backends } from './test-backends.mjs';
 import { migrateInquiryOrders, updateOrderStatus } from './orders.mjs';
 import { createPortalServer } from './index.mjs';
 
-test('service quote requests keep internal estimates, hide prices, preserve old orders and stay private', async () => {
+for (const backend of backends) test('service quote requests keep internal estimates, hide prices, preserve old orders and stay private' + ` (${backend.name})`, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hem-service-orders-'));
-  const db = openDatabase(dir);
-  const buyer = addCustomer(db, 'buyer@example.com', 'buyer-password-123', 'Buyer', 'Buyer Inc');
-  addCustomer(db, 'other@example.com', 'other-password-123', 'Other', 'Other Inc');
-  db.prepare("INSERT INTO products VALUES ('legacy','SKU-1','Accessory','Storage','Historical product','box',2000,3,'box',1,1)").run();
-  db.prepare("INSERT INTO orders VALUES ('legacy-order',?,'legacy-key','legacy-hash','Awaiting lab confirmation',2000,'USD','Buyer','buyer@example.com','Historical address','','2026-01-01')").run(buyer);
-  db.prepare("INSERT INTO order_items VALUES ('legacy-order','legacy','Accessory','SKU-1',1,2000,1)").run();
-  db.prepare('INSERT INTO subscriptions(customer_id,service,plan,status) VALUES(?,?,?,?)').run(buyer,'EDS','Standard','Active');
-  const report = Number(db.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,filename,content) VALUES(?,?,?,?,?,?,?)').run(buyer,'EDS report','Sample A','EDS','Ready','eds.pdf',Buffer.from('%PDF-test')).lastInsertRowid);
-  const staff = addCustomer(db, 'admin@example.com', 'admin-password-123', 'Lab Administrator', 'HEM');
-  db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
+  const db = await backend.open(dir);
+  const buyer = await addCustomer(db, 'buyer@example.com', 'buyer-password-123', 'Buyer', 'Buyer Inc');
+  await addCustomer(db, 'other@example.com', 'other-password-123', 'Other', 'Other Inc');
+  await db.prepare("INSERT INTO products VALUES ('legacy','SKU-1','Accessory','Storage','Historical product','box',2000,3,'box',1,1)").run();
+  await db.prepare("INSERT INTO orders VALUES ('legacy-order',?,'legacy-key','legacy-hash','Awaiting lab confirmation',2000,'USD','Buyer','buyer@example.com','Historical address','','2026-01-01')").run(buyer);
+  await db.prepare("INSERT INTO order_items VALUES ('legacy-order','legacy','Accessory','SKU-1',1,2000,1)").run();
+  await db.prepare('INSERT INTO subscriptions(customer_id,service,plan,status) VALUES(?,?,?,?)').run(buyer,'EDS','Standard','Active');
+  const report = Number((await db.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,filename,content) VALUES(?,?,?,?,?,?,?) RETURNING id').get(buyer,'EDS report','Sample A','EDS','Ready','eds.pdf',Buffer.from('%PDF-test'))).id);
+  const staff = await addCustomer(db, 'admin@example.com', 'admin-password-123', 'Lab Administrator', 'HEM');
+  await db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
   const server = createPortalServer(db);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -48,8 +49,8 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
     assert.equal(saved.items[0].unit, 'sample');
     assert.equal(saved.items[0].quantity, 3);
     assert.equal(saved.items[0].price_cents, undefined);
-    assert.equal(db.prepare('SELECT subtotal_cents FROM orders WHERE id=?').get(saved.id).subtotal_cents, 75000);
-    assert.equal(db.prepare('SELECT price_cents FROM service_order_items WHERE order_id=?').get(saved.id).price_cents, 25000);
+    assert.equal((await db.prepare('SELECT subtotal_cents FROM orders WHERE id=?').get(saved.id)).subtotal_cents, 75000);
+    assert.equal((await db.prepare('SELECT price_cents FROM service_order_items WHERE order_id=?').get(saved.id)).price_cents, 25000);
     assert.equal((await post('/api/service-orders', {...body, quantity: 4}, cookie)).status, 409);
     const history = await portal(cookie);
     assert.equal(history.orders.length, 2);
@@ -96,10 +97,10 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
     const retriedInquiry = await post('/api/service-orders', inquiryBody);
     assert.equal(retriedInquiry.status, 200, 'retrying the same request does not file it twice');
     assert.equal((await retriedInquiry.json()).order.id, inquiryResult.order.id);
-    const contact = db.prepare('SELECT c.email,c.name FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?').get(inquiryResult.order.id);
+    const contact = await db.prepare('SELECT c.email,c.name FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?').get(inquiryResult.order.id);
     assert.match(contact.email, /^inquiry-[a-f0-9]{32}@inquiry\.invalid$/);
     assert.equal(contact.name, 'Walk In');
-    assert.equal(db.prepare('SELECT shipping_email FROM orders WHERE id=?').get(inquiryResult.order.id).shipping_email, 'buyer@example.com');
+    assert.equal((await db.prepare('SELECT shipping_email FROM orders WHERE id=?').get(inquiryResult.order.id)).shipping_email, 'buyer@example.com');
     assert.ok(!(await portal(cookie)).orders.some(o => o.id === inquiryResult.order.id), 'typing an email never exposes requests to that account');
 
     const adminGet = (resource, auth) => fetch(base + '/api/admin/' + resource, { headers: auth ? { Cookie: auth } : {} });
@@ -134,7 +135,7 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
     assert.equal(record.customer.id, buyer);
     assert.equal(record.subscriptions[0].service, 'EDS');
     assert.equal(record.reports[0].title, 'EDS report');
-    assert.equal(record.reports[0].has_file, 1);
+    assert.equal(Number(record.reports[0].has_file), 1);
     assert.equal(record.reports[0].content, undefined);
     assert.equal(record.orders.length, 2);
     const download = await adminGet('reports/' + report + '/download', admin);
@@ -185,24 +186,24 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
     assert.equal(publishedDownload.status,200);
     assert.equal(await publishedDownload.text(),'%PDF-published');
 
-    db.prepare('DELETE FROM administrators WHERE customer_id=?').run(staff);
+    await db.prepare('DELETE FROM administrators WHERE customer_id=?').run(staff);
     assert.equal((await adminGet('orders', admin)).status, 403);
 
     await updateOrderStatus(db, saved.id, 'Confirmed - awaiting payment');
     assert.equal((await portal(cookie)).orders.find(o => o.id === saved.id).status, 'Confirmed - awaiting payment');
     await updateOrderStatus(db, 'legacy-order', 'Cancelled');
     await updateOrderStatus(db, 'legacy-order', 'Cancelled');
-    assert.equal(db.prepare("SELECT stock FROM products WHERE id='legacy'").get().stock, 4);
+    assert.equal((await db.prepare("SELECT stock FROM products WHERE id='legacy'").get()).stock, 4);
   } finally {
     await new Promise(resolve => server.close(resolve));
-    db.close();
+    await db.close();
     rmSync(dir, { recursive: true });
   }
 });
 
-test('project inquiries are managed apart from orders and never become one', async () => {
+for (const backend of backends) test('project inquiries are managed apart from orders and never become one' + ` (${backend.name})`, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hem-inquiries-'));
-  const db = openDatabase(dir);
+  const db = await backend.open(dir);
   const server = createPortalServer(db);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -217,12 +218,12 @@ test('project inquiries are managed apart from orders and never become one', asy
     const { inquiry: sent, order: notAnOrder } = await response.json();
     assert.equal(notAnOrder, undefined, 'an inquiry is not an order');
     assert.match(sent.id, /^INQ-/);
-    assert.equal(db.prepare('SELECT count(*) AS n FROM orders').get().n, 0);
-    const stored = db.prepare('SELECT i.contact_name,i.contact_method,i.phone,i.project,i.status,c.name FROM inquiries i JOIN customers c ON c.id=i.customer_id WHERE i.id=?').get(sent.id);
+    assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM orders').get()).n), 0);
+    const stored = await db.prepare('SELECT i.contact_name,i.contact_method,i.phone,i.project,i.status,c.name FROM inquiries i JOIN customers c ON c.id=i.customer_id WHERE i.id=?').get(sent.id);
     assert.deepEqual({ ...stored }, { contact_name: 'Ada K Lovelace', contact_method: 'phone', phone: '713-555-0100', project: 'Sample: metal tube\nProblem statement: failure analysis', status: 'Open', name: 'Ada K Lovelace' });
     assert.equal((await post({ ...inquiry(), middleName: '', contactMethod: 'email', phone: '' })).status, 201);
 
-    addCustomer(db, 'client@example.com', 'client-password-123', 'Grace Hopper', 'Navy');
+    await addCustomer(db, 'client@example.com', 'client-password-123', 'Grace Hopper', 'Navy');
     const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'client@example.com', password: 'client-password-123' }) });
     const cookie = login.headers.get('set-cookie').split(';')[0];
     const clientPost = body => fetch(base + '/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(body) });
@@ -231,13 +232,13 @@ test('project inquiries are managed apart from orders and never become one', asy
     const clientInquiry = (await signedIn.json()).inquiry;
     assert.equal(clientInquiry.contact_name, 'Grace B Hopper');
     assert.equal(clientInquiry.company, 'Lab X');
-    assert.equal(db.prepare("SELECT company FROM customers WHERE email='client@example.com'").get().company, 'Navy', 'the account keeps its company');
+    assert.equal((await db.prepare("SELECT company FROM customers WHERE email='client@example.com'").get()).company, 'Navy', 'the account keeps its company');
     const portal = async () => (await fetch(base + '/api/portal', { headers: { Cookie: cookie } })).json();
     assert.deepEqual((await portal()).orders, []);
     assert.equal((await portal()).inquiries[0].id, clientInquiry.id);
 
-    const staff = addCustomer(db, 'staff@example.com', 'staff-password-123', 'Staff', 'HEM');
-    db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
+    const staff = await addCustomer(db, 'staff@example.com', 'staff-password-123', 'Staff', 'HEM');
+    await db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
     const staffLogin = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'staff@example.com', password: 'staff-password-123' }) });
     const staffCookie = staffLogin.headers.get('set-cookie').split(';')[0];
     const adminPost = (path, body) => fetch(base + '/api/admin/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: staffCookie }, body: JSON.stringify(body) });
@@ -250,7 +251,7 @@ test('project inquiries are managed apart from orders and never become one', asy
     assert.equal((await portal()).inquiries.find(entry => entry.id === clientInquiry.id).status, 'Closed');
     assert.equal((await adminPost(`inquiries/${clientInquiry.id}/status`, { status: 'Open' })).status, 200);
     assert.equal((await adminPost('inquiries/INQ-missing/status', { status: 'Closed' })).status, 404);
-    assert.equal(db.prepare('SELECT count(*) AS n FROM orders').get().n, 0);
+    assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM orders').get()).n), 0);
 
     // A service request is an order from the start; its one client-facing price is set before confirmation.
     const request = await clientPost({ requestId: randomUUID(), service: 'eds', quantity: 1, email: 'client@example.com', contactMethod: 'email', notes: 'EDS on a weld cross-section' });
@@ -264,38 +265,38 @@ test('project inquiries are managed apart from orders and never become one', asy
     assert.equal((await adminPost(`orders/${requested.id}/status`, { status: 'Confirmed - awaiting payment' })).status, 200);
     assert.equal((await mine()).quoted_total, 1234.5);
     assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: 1 })).status, 409, 'confirmation fixes the price');
-    db.prepare("INSERT INTO order_files(order_id,uploaded_by,filename,mime,size,content,created_at) VALUES(?,?,?,?,?,?,?)").run(requested.id,'customer','a.pdf','application/pdf',3,Buffer.from('pdf'),'2026-12-07');
+    await db.prepare("INSERT INTO order_files(order_id,uploaded_by,filename,mime,size,content,created_at) VALUES(?,?,?,?,?,?,?)").run(requested.id,'customer','a.pdf','application/pdf',3,Buffer.from('pdf'),'2026-12-07');
     assert.equal((await adminPost(`orders/${requested.id}/delete`, {})).status, 200);
     assert.equal((await mine()), undefined, 'a deleted service is gone from the portal');
-    assert.equal(db.prepare('SELECT count(*) AS n FROM order_files WHERE order_id=?').get(requested.id).n, 0);
+    assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM order_files WHERE order_id=?').get(requested.id)).n), 0);
     assert.equal((await adminPost(`orders/${requested.id}/delete`, {})).status, 404);
     assert.equal((await adminPost(`inquiries/${clientInquiry.id}/delete`, {})).status, 200);
     assert.equal((await portal()).inquiries.find(entry => entry.id === clientInquiry.id), undefined);
     assert.equal((await adminPost(`inquiries/${clientInquiry.id}/delete`, {})).status, 404);
   } finally {
     await new Promise(resolve => server.close(resolve));
-    db.close();
+    await db.close();
     rmSync(dir, { recursive: true });
   }
 });
 
-test('inquiries saved as orders before the inquiries table move to inquiries', async () => {
+for (const backend of backends) test('inquiries saved as orders before the inquiries table move to inquiries' + ` (${backend.name})`, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hem-inquiry-migration-'));
-  const db = openDatabase(dir);
+  const db = await backend.open(dir);
   try {
-    const customer = addCustomer(db, 'old@example.com', 'old-password-123', 'Old Client', 'Old Co');
+    const customer = await addCustomer(db, 'old@example.com', 'old-password-123', 'Old Client', 'Old Co');
     const insert = db.prepare("INSERT INTO orders(id,customer_id,request_id,request_hash,status,subtotal_cents,shipping_name,shipping_email,shipping_address,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)");
-    insert.run('HEM-aaa', customer, 'r1', 'h1', 'Awaiting lab confirmation', 0, 'Old Client', 'old@example.com', '', 'Preferred contact method: Phone\nPhone: 713-555-0100\n\nSample: debris', '2026-12-07T10:00:00Z');
-    insert.run('HEM-bbb', customer, 'r2', 'h2', 'Confirmed - awaiting payment', 0, 'Old Client', 'old@example.com', '', 'Confirmed one', '2026-12-07T11:00:00Z');
-    insert.run('HEM-ccc', customer, 'r3', 'h3', 'Awaiting lab confirmation', 0, 'Old Client', 'old@example.com', '', 'Has a service', '2026-12-07T12:00:00Z');
-    db.prepare("INSERT INTO service_order_items VALUES ('HEM-ccc','sem','Scanning Electron Microscopy',1,'sample',0)").run();
+    await insert.run('HEM-aaa', customer, 'r1', 'h1', 'Awaiting lab confirmation', 0, 'Old Client', 'old@example.com', '', 'Preferred contact method: Phone\nPhone: 713-555-0100\n\nSample: debris', '2026-12-07T10:00:00Z');
+    await insert.run('HEM-bbb', customer, 'r2', 'h2', 'Confirmed - awaiting payment', 0, 'Old Client', 'old@example.com', '', 'Confirmed one', '2026-12-07T11:00:00Z');
+    await insert.run('HEM-ccc', customer, 'r3', 'h3', 'Awaiting lab confirmation', 0, 'Old Client', 'old@example.com', '', 'Has a service', '2026-12-07T12:00:00Z');
+    await db.prepare("INSERT INTO service_order_items VALUES ('HEM-ccc','sem','Scanning Electron Microscopy',1,'sample',0)").run();
     assert.equal(await migrateInquiryOrders(db), 1);
     assert.equal(await migrateInquiryOrders(db), 0, 'running again changes nothing');
-    assert.deepEqual(db.prepare('SELECT id FROM orders ORDER BY id').all().map(row => row.id), ['HEM-bbb', 'HEM-ccc']);
-    const moved = db.prepare('SELECT id,contact_method,phone,company,project,status FROM inquiries').get();
+    assert.deepEqual((await db.prepare('SELECT id FROM orders ORDER BY id').all()).map(row => row.id), ['HEM-bbb', 'HEM-ccc']);
+    const moved = await db.prepare('SELECT id,contact_method,phone,company,project,status FROM inquiries').get();
     assert.deepEqual({ ...moved }, { id: 'INQ-aaa', contact_method: 'phone', phone: '713-555-0100', company: 'Old Co', project: 'Sample: debris', status: 'Open' });
   } finally {
-    db.close();
+    await db.close();
     rmSync(dir, { recursive: true });
   }
 });

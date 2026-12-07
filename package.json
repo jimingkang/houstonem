@@ -10,7 +10,9 @@
     "build": "ng build",
     "portal:manage": "node server/manage.mjs",
     "db:init": "node server/db-init.mjs",
-    "test:api": "node --test server/*.test.mjs"
+    "db:export-mysql": "node server/pg-to-mysql.mjs",
+    "test:api": "node --test server/*.test.mjs",
+    "test:api:all": "node --test --test-concurrency=1 server/*.test.mjs"
   },
   "dependencies": {
     "@angular/common": "^22.2.0",
@@ -19,6 +21,7 @@
     "@angular/forms": "^22.2.0",
     "@angular/platform-browser": "^22.2.0",
     "@angular/router": "^22.2.0",
+    "mysql2": "^3.26.1",
     "pg": "^8.23.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

@@ -114,7 +114,7 @@ export async function updateAdminOrder(db, id, body) {
   if (body?.notes !== undefined) changes.notes = text(body.notes, 'Order notes', 1600, { required: false });
   const lines = body?.items === undefined ? null : serviceLines(body.items);
   return transaction(db, async tx => {
-    const lock = tx.dialect === 'postgres' ? ' FOR UPDATE' : '';
+    const lock = tx.dialect ? ' FOR UPDATE' : '';
     const order = await tx.prepare('SELECT status FROM orders WHERE id=?' + lock).get(id);
     if (!order) throw new OrderInputError(404, 'Order not found.');
     if (lines) {
@@ -131,7 +131,7 @@ export async function updateAdminOrder(db, id, body) {
 // or fulfilled (the goods left the lab).
 export async function deleteAdminOrder(db, id) {
   return transaction(db, async tx => {
-    const lock = tx.dialect === 'postgres' ? ' FOR UPDATE' : '';
+    const lock = tx.dialect ? ' FOR UPDATE' : '';
     const order = await tx.prepare('SELECT status FROM orders WHERE id=?' + lock).get(id);
     if (!order) throw new OrderInputError(404, 'Order not found.');
     const payment = await tx.prepare('SELECT status FROM order_payments WHERE order_id=?').get(id);
