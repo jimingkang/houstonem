@@ -42,17 +42,6 @@ import { QuoteForm } from '../../shared/quote-form';
               </div>
             </dl>
           </div>
-
-          @for (person of contact.team; track person.email) {
-            <div class="card person">
-              <h3>{{ person.name }}</h3>
-              <p class="muted">{{ person.role }}</p>
-              <p>
-                <a [href]="person.phoneHref">{{ person.phone }}</a><br />
-                <a [href]="'mailto:' + person.email">{{ person.email }}</a>
-              </p>
-            </div>
-          }
         </div>
       </div>
     </section>
@@ -155,12 +144,6 @@ import { QuoteForm } from '../../shared/quote-form';
     }
     a:hover {
       text-decoration: underline;
-    }
-    .person {
-      gap: 0.375rem;
-    }
-    .person h3 {
-      font-size: 1.125rem;
     }
     .map-wrap {
       padding-bottom: 4rem;

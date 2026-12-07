@@ -46,22 +46,6 @@ export const CONTACT = {
     { label: 'Pinterest', href: 'https://www.pinterest.com/houstonelectron/' },
     { label: 'YouTube', href: 'http://www.youtube.com/channel/UCklTSyHev627QDpdFIQ_DGQ' },
   ],
-  team: [
-    {
-      name: 'Shawn Liu, Ph.D.',
-      role: 'Executive Director · Ph.D. Chemistry, MBA',
-      phone: '+1 201-655-3864',
-      phoneHref: 'tel:+12016553864',
-      email: 'shawn.liu@houstonem.com',
-    },
-    {
-      name: 'Dennis Manuel',
-      role: 'President · Failure Analysis Engineer',
-      phone: '+1 281-704-0188',
-      phoneHref: 'tel:+12817040188',
-      email: 'dennis@houstonem.com',
-    },
-  ],
 } as const;
 
 /**
