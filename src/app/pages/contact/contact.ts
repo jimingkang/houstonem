@@ -14,7 +14,7 @@ import { PageHeader } from '../../shared/page-header';
       eyebrow="Contact"
       title="Send us a sample. Get answers."
       crumb="Contact"
-      lead="Call today for a free consultation about your unique materials project. Same day or next day service is available in most cases."
+      lead="Call today for a free consultation about your unique materials project. Turnaround is 1–5 days in most cases."
     />
 
     <section class="section">
