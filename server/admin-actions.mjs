@@ -10,11 +10,11 @@ const orderDeletePath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/delete$/
 const inquiryDeletePath = /^\/api\/admin\/inquiries\/([a-zA-Z0-9_-]{1,100})\/delete$/;
 const MAX_PDF = 25 * 1024 * 1024;
 
-class InputError extends Error {
+export class InputError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-async function readBody(req, limit) {
+export async function readBody(req, limit) {
   if (Number(req.headers['content-length']) > limit) throw new InputError(413, 'Request is too large.');
   const chunks = [];
   let size = 0;
