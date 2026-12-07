@@ -9,7 +9,7 @@ import { CONTACT } from '../data/site.data';
     <section class="container" aria-labelledby="cta-title">
       <div class="band">
         <div class="copy">
-          <span class="eyebrow">Same day or next day service</span>
+          <span class="eyebrow">1–5 day turnaround</span>
           <h2 id="cta-title">Talk to our Ph.D. expert about your unique materials project.</h2>
           <p>
             Ship us the sample and watch the SEM/EDS session live over Microsoft Teams or Zoom — just as if

@@ -46,8 +46,8 @@ import { CtaBand } from '../../shared/cta-band';
         <div class="stack">
           <span class="eyebrow">Our mission</span>
           <p class="statement">
-            Deliver efficient, cost-effective SEM/EDS services and micro FT-IR analysis — with same day or next day
-            service generally available.
+            Deliver efficient, cost-effective SEM/EDS services and micro FT-IR analysis — with a 1–5 day turnaround
+            in most cases.
           </p>
         </div>
         <div class="card">
