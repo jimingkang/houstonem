@@ -43,6 +43,11 @@ export const routes: Routes = [
   },
   { path: 'galleries', redirectTo: 'industries', pathMatch: 'full' },
   {
+    path: 'sample-submission',
+    title: 'How to send samples' + suffix,
+    loadComponent: () => import('./pages/sample-submission/sample-submission').then((m) => m.SampleSubmissionPage),
+  },
+  {
     path: 'contact',
     title: 'Contact' + suffix,
     loadComponent: () => import('./pages/contact/contact').then((m) => m.ContactPage),
