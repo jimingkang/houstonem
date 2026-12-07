@@ -31,7 +31,7 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
         @for (industry of industries; track industry.slug; let i = $index) {
           <article class="industry" [id]="industry.slug" [class.flip]="i % 2 === 1">
             <div class="photo">
-              <img [ngSrc]="industry.image.src" [alt]="industry.image.alt" fill sizes="(min-width: 900px) 45vw, 100vw" [priority]="i === 0" />
+              <img [ngSrc]="industry.image.src" [alt]="industry.image.alt" fill [style.object-fit]="industry.image.fit ?? null" sizes="(min-width: 900px) 45vw, 100vw" [priority]="i === 0" />
             </div>
             <div class="text">
               <span class="mono num">{{ (i + 1).toString().padStart(2, '0') }}</span>

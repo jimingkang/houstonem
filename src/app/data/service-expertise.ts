@@ -224,7 +224,7 @@ export const SERVICE_EXPERTISE: Record<string, ServiceExpertise> = {
     cases: [
       {
         title: 'Two-layer coating thickness',
-        image: caseImg('/images/coatings.jpg', 'SEM cross-section of two coating layers measured at 0.70 mils and 0.62 mils at 1 000 x', 'Cross-section at 1 000 x: top layer 0.70 mil, second layer 0.62 mil, with EDS areas 1 to 3.', 434, 245),
+        image: caseImg('/images/cases/coating-layers-1000x.jpg', 'SEM cross-section of two coating layers measured at 0.70 mils and 0.62 mils at 1 000 x', 'Cross-section at 1 000 x: top layer 0.70 mil, second layer 0.62 mil, with EDS areas 1 to 3.', 434, 245),
         text:
           'The client needed each coating layer measured separately. HEM imaged a polished cross-section at 1 000 x, measured the layers at 0.70 mil (about 17.8 µm) and 0.62 mil (about 15.7 µm), and analyzed each layer and the substrate with EDS to confirm what each one was.',
         draft: 'Confirm the coating system and substrate for this example.',

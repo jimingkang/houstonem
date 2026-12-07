@@ -5,6 +5,10 @@ export interface Micrograph {
   hv?: string;
   det?: string;
   wd?: string;
+  /** Show the whole image (letterboxed) instead of cropping it to fill the frame. */
+  fit?: 'contain';
+  /** Natural width / height, so large frames can match the image instead of letterboxing it. */
+  ratio?: string;
 }
 
 export interface Service {
@@ -70,16 +74,16 @@ export const IMAGES = {
   liquids: img('liquids-oils', 'ColorSEM image of residue filtered from a liquid at 2 000 x', { mag: '2 000 x' }),
   // OneDrive: 00 Pictures/24-331 Ni-Zr Powder-2 650X Zr-Co.tif
   powders: img('powders', 'ColorSEM element map of a nickel-zirconium powder at 650 x', { mag: '650 x' }),
-  // houstonem.com/images/coatings/coating-layers.jpg
-  coatings: img('coatings', 'SEM cross-section of coating layers with thickness measurements'),
+  // houstonem.com/images/coatings/coating-oxide.jpg
+  coatings: img('coatings', 'SEM cross-section of a coating on its substrate, with oxides at the interface', { fit: 'contain', ratio: '1700 / 468' }),
   // OneDrive: 00 Pictures/Sample of clay-like material ... 2000x a.tif
   core: img('core-samples', 'ColorSEM element map of a clay-like mineral at 2 000 x', { mag: '2 000 x' }),
   // OneDrive: 00 Pictures/NEW CUT C-5, Origin C-5 -IG-500X.jpg
   failure: img('failure', 'SEM image of an intergranular fracture surface at 500 x', { mag: '500 x' }),
-  // houstonem.com/images/gallery2/1.jpg
-  corrosion: img('corrosion', 'SEM image of a corroded metal surface'),
-  // OneDrive: 00 Pictures/165-23-00125-009 100X (23-367).jpg
-  particle: img('particle', 'Particle analysis image with particles color-coded by composition at 100 x', { mag: '100 x' }),
+  // houstonem.com/images/Corrosion/1-iron-oxide.jpg
+  corrosion: img('corrosion', 'ColorSEM map of iron oxide corrosion products at 250 x, legend O, Fe, C', { mag: '250 x', fit: 'contain', ratio: '875 / 240' }),
+  // houstonem.com/images/Salt-and-Pepper-sm.jpg
+  particle: img('particle', 'SEM image of salt and pepper particles at 50 x', { mag: '50 x' }),
   // OneDrive: 00 Pictures/FTIR photo for google business.jpg
   ftir: img('ftir', 'Micro FT-IR chemical map, specimen image and spectrum', { det: 'FT-IR' }),
   // houstonem.com/images/gallery6/4.jpg
