@@ -40,7 +40,7 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
           <div class="cards">
             @for (service of filtered(); track service.slug) {
               <article class="service-card">
-                <img [src]="service.image.src" [alt]="service.image.alt" [style.object-fit]="service.image.fit ?? null" loading="lazy" width="400" height="160">
+                <img [src]="service.image.src" [alt]="service.image.alt" loading="lazy" width="400" height="160">
                 <div class="card-content">
                   <span class="mono method">{{ service.short }}</span>
                   <h3><a [routerLink]="['/services', service.slug]">{{ service.title }}</a></h3>
