@@ -25,7 +25,7 @@ import { BrandMark } from '../shared/brand-mark';
           <app-brand-mark />
           <span class="brand-text">
             <strong>Houston Electron Microscopy</strong>
-            <span class="mono">SEM/EDS · Micro FT-IR Lab</span>
+            <span class="mono brand-sub">Advanced Materials Analysis and Industrial Consulting Laboratory</span>
           </span>
         </a>
 
@@ -129,12 +129,29 @@ import { BrandMark } from '../shared/brand-mark';
     .brand-text strong {
       font-size: 0.9375rem;
       font-weight: 600;
-      max-width: 210px;
+    }
+    .brand {
+      min-width: 0;
+    }
+    .brand-text {
+      min-width: 0;
     }
     .brand-text .mono {
       font-size: 0.6875rem;
       color: var(--muted);
-      letter-spacing: 0.04em;
+      letter-spacing: 0.02em;
+      line-height: 1.3;
+      max-width: 17rem;
+      margin-top: 0.125rem;
+    }
+    @media (max-width: 479px) {
+      .brand-text strong {
+        font-size: 0.875rem;
+      }
+      .brand-text .mono {
+        font-size: 0.625rem;
+        max-width: 13.5rem;
+      }
     }
 
     .menu-toggle {
