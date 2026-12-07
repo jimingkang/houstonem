@@ -1,27 +1,22 @@
 import { Component } from '@angular/core';
 
+/** Houston e⁻m logo (logo.fw.png, 90×69). Sits on a light chip so it also reads on the dark footer. */
 @Component({
   selector: 'app-brand-mark',
-  template: `<span class="mark" aria-hidden="true">e<sup>−</sup>m</span>`,
+  template: `<img class="mark" src="/images/logo.png" alt="" width="90" height="69" aria-hidden="true" />`,
   styles: `
-    .mark {
+    :host {
       display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: var(--mark-size, 2.5rem);
-      height: var(--mark-size, 2.5rem);
-      border-radius: 50%;
-      border: 2px solid var(--accent);
       flex: none;
-      color: inherit;
-      font: italic 700 calc(var(--mark-size, 2.5rem) * 0.4)/1 var(--font-motto);
-      letter-spacing: -0.02em;
-      box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4.5px var(--primary);
     }
-    sup {
-      font-size: calc(var(--mark-size, 2.5rem) * 0.25);
-      color: var(--primary);
-      margin-inline: 1px;
+    .mark {
+      display: block;
+      height: var(--mark-size, 2.5rem);
+      width: auto;
+      box-sizing: content-box;
+      padding: 2px 4px;
+      background: #fff;
+      border-radius: 6px;
     }
   `,
 })
