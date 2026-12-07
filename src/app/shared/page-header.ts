@@ -1,23 +1,11 @@
 import { Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-page-header',
-  imports: [RouterLink],
+  imports: [],
   template: `
     <section class="header">
       <div class="container inner">
-        @if (breadcrumb()) {
-        <nav aria-label="Breadcrumb">
-          <ol class="mono">
-            <li><a routerLink="/">Home</a></li>
-            @if (parent(); as p) {
-              <li><a [routerLink]="p.link">{{ p.label }}</a></li>
-            }
-            <li aria-current="page">{{ crumb() || title() }}</li>
-          </ol>
-        </nav>
-        }
         <span class="eyebrow">{{ eyebrow() }}</span>
         <h1>{{ title() }}</h1>
         @if (lead()) {
@@ -78,8 +66,7 @@ export class PageHeader {
   readonly eyebrow = input.required<string>();
   readonly title = input.required<string>();
   readonly lead = input('');
+  // crumb and parent are kept so pages compile; the Home / … trail is no longer shown.
   readonly crumb = input('');
   readonly parent = input<{ label: string; link: string } | null>(null);
-  /** Pages can hide the Home / … trail. */
-  readonly breadcrumb = input(true);
 }
