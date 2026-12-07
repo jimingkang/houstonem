@@ -113,7 +113,7 @@ type CustomerProfile = {
                   } @else {
                     <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="setInquiryStatus(inquiry.id, 'Open')">Reopen</button>
                   }
-                  <div class="danger">@if (confirmDelete() === inquiry.id) { <span>Delete this inquiry for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('inquiries', inquiry.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(inquiry.id)">Delete inquiry</button> }</div>
+                  <div class="danger">@if (confirmDelete() === inquiry.id) { <span>Delete this inquiry for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('inquiries', inquiry.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> } } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(inquiry.id)">Delete inquiry</button> }</div>
                 </div>
               </details>
             } @empty { <p>No matching inquiries.</p> }
@@ -154,7 +154,7 @@ type CustomerProfile = {
             <button type="submit" class="btn btn-outline" [disabled]="saving()">Save status</button>
           </form>
         }
-        <div class="danger">@if (confirmDelete() === order.id) { <span>Delete this service for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('orders', order.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(order.id)">Delete service</button> }</div>
+        <div class="danger">@if (confirmDelete() === order.id) { <span>Delete this service for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('orders', order.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> } } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(order.id)">Delete service</button> }</div>
       </ng-template>
     </section>
   `,
@@ -308,6 +308,8 @@ export class AdminPage implements OnInit {
       });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401 || response.status === 403) await this.load(1);
+      // 405 means the API does not know this action yet: the Node server is still running older code.
+      if (response.status === 405) throw new Error('The server does not support this action yet. Restart the Node server so it runs the latest code, then try again.');
       if (!response.ok) throw new Error(result.error || 'Unable to save this change.');
       this.notice.set(success);
       await this.load(this.page());
