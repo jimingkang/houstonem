@@ -63,9 +63,10 @@ async function main() {
       await write('-- Import into an empty MySQL database (cPanel > phpMyAdmin > Import).');
       await write('SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n');
       for (const statement of MYSQL_DDL) await write(statement + ';\n');
-      await write(MYSQL_USERS_VIEW + ';\n');
       for await (const statement of mysqlInserts(client, schema, counts)) await write(statement);
       await write('\nSET FOREIGN_KEY_CHECKS=1;');
+      // Last, so a database user without the CREATE VIEW privilege still gets every row.
+      await write('\n' + MYSQL_USERS_VIEW + ';');
       file.end(); await once(file, 'finish');
     } else {
       await (await openMysql(args.to)).close(); // creates the tables
