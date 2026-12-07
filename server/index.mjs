@@ -10,7 +10,7 @@ import { seedPostgresDemo } from './seed-postgres.mjs';
 import { addCustomer, openDatabase } from './db.mjs';
 import { seedLocalAdministrator, seedTestCustomer } from './seed-test.mjs';
 import { createChatHandler } from './chat.mjs';
-import { customerInquiries, customerOrders } from './orders.mjs';
+import { customerInquiries, customerOrders, migrateInquiryOrders } from './orders.mjs';
 import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
 import { orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
@@ -120,6 +120,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (postgres && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
     if (!postgres && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
     if (!postgres && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
+    const moved = await migrateInquiryOrders(db);
+    if (moved) console.log(`Moved ${moved} project inquiries saved as orders to inquiries.`);
     console.log(postgres ? `Database: PostgreSQL, schema "${schema}" (tables created if missing)` : 'Database: SQLite (DATABASE_URL not set)');
   } catch (error) {
     console.error('Database initialization failed:', error.code || error.name);

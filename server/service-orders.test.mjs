@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { openDatabase, addCustomer } from './db.mjs';
-import { updateOrderStatus } from './orders.mjs';
+import { migrateInquiryOrders, updateOrderStatus } from './orders.mjs';
 import { createPortalServer } from './index.mjs';
 
 test('service quote requests keep internal estimates, hide prices, preserve old orders and stay private', async () => {
@@ -277,6 +277,27 @@ test('project inquiries are kept apart from orders until the lab turns one into 
     assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: 1 })).status, 409, 'confirmation fixes the price');
   } finally {
     await new Promise(resolve => server.close(resolve));
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test('inquiries saved as orders before the inquiries table move to inquiries', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hem-inquiry-migration-'));
+  const db = openDatabase(dir);
+  try {
+    const customer = addCustomer(db, 'old@example.com', 'old-password-123', 'Old Client', 'Old Co');
+    const insert = db.prepare("INSERT INTO orders(id,customer_id,request_id,request_hash,status,subtotal_cents,shipping_name,shipping_email,shipping_address,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+    insert.run('HEM-aaa', customer, 'r1', 'h1', 'Awaiting lab confirmation', 0, 'Old Client', 'old@example.com', '', 'Preferred contact method: Phone\nPhone: 713-555-0100\n\nSample: debris', '2026-12-07T10:00:00Z');
+    insert.run('HEM-bbb', customer, 'r2', 'h2', 'Confirmed - awaiting payment', 0, 'Old Client', 'old@example.com', '', 'Confirmed one', '2026-12-07T11:00:00Z');
+    insert.run('HEM-ccc', customer, 'r3', 'h3', 'Awaiting lab confirmation', 0, 'Old Client', 'old@example.com', '', 'Has a service', '2026-12-07T12:00:00Z');
+    db.prepare("INSERT INTO service_order_items VALUES ('HEM-ccc','sem','Scanning Electron Microscopy',1,'sample',0)").run();
+    assert.equal(await migrateInquiryOrders(db), 1);
+    assert.equal(await migrateInquiryOrders(db), 0, 'running again changes nothing');
+    assert.deepEqual(db.prepare('SELECT id FROM orders ORDER BY id').all().map(row => row.id), ['HEM-bbb', 'HEM-ccc']);
+    const moved = db.prepare('SELECT id,contact_method,phone,company,project,status FROM inquiries').get();
+    assert.deepEqual({ ...moved }, { id: 'INQ-aaa', contact_method: 'phone', phone: '713-555-0100', company: 'Old Co', project: 'Sample: debris', status: 'Open' });
+  } finally {
     db.close();
     rmSync(dir, { recursive: true });
   }

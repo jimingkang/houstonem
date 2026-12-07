@@ -93,3 +93,37 @@ export function inquiryNotes(inquiry) {
   ].filter(Boolean);
   return `${header.join('\n')}\n\n${inquiry.project}`;
 }
+
+/**
+ * Before inquiries had their own table, a project inquiry was saved as an order with no service.
+ * Those that the lab has not acted on (still awaiting confirmation, no files, no payment) move to
+ * inquiries, keeping their reference number with an INQ- prefix. Safe to run on every start.
+ */
+export async function migrateInquiryOrders(db) {
+  const legacy = await db.prepare(`SELECT o.* FROM orders o WHERE o.status='Awaiting lab confirmation' AND o.request_hash<>'admin-created'
+    AND NOT EXISTS(SELECT 1 FROM service_order_items s WHERE s.order_id=o.id) AND NOT EXISTS(SELECT 1 FROM order_items i WHERE i.order_id=o.id)
+    AND NOT EXISTS(SELECT 1 FROM order_files f WHERE f.order_id=o.id)`).all();
+  let moved = 0;
+  for (const order of legacy) {
+    await transaction(db, async tx => {
+      if (tx.dialect === 'postgres') {
+        const paid = await tx.prepare("SELECT 1 AS found FROM information_schema.tables WHERE table_name='order_payments' AND table_schema=current_schema()").get();
+        if (paid && await tx.prepare('SELECT 1 FROM order_payments WHERE order_id=?').get(order.id)) return;
+      } else if (await tx.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='order_payments'").get()
+        && await tx.prepare('SELECT 1 FROM order_payments WHERE order_id=?').get(order.id)) return;
+      const customer = await tx.prepare('SELECT company FROM customers WHERE id=?').get(order.customer_id);
+      const notes = String(order.notes ?? '');
+      const [head, ...rest] = notes.split('\n\n');
+      const fields = /^(?:(?:Company|Preferred contact method|Phone): .*(?:\n|$))+$/.test(head) && rest.length ? head : '';
+      const pick = label => new RegExp(`^${label}: (.+)$`, 'm').exec(fields)?.[1]?.trim() ?? '';
+      const method = pick('Preferred contact method').toLowerCase();
+      await tx.prepare(`INSERT INTO inquiries(id,customer_id,request_id,request_hash,contact_name,contact_email,company,phone,contact_method,project,created_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`).run(
+        String(order.id).replace(/^HEM-/, 'INQ-'), order.customer_id, order.request_id, order.request_hash, order.shipping_name, order.shipping_email,
+        pick('Company') || customer?.company || '', pick('Phone'), ['email', 'phone'].includes(method) ? method : '', fields ? rest.join('\n\n') : notes, order.created_at);
+      await tx.prepare('DELETE FROM orders WHERE id=?').run(order.id);
+      moved++;
+    });
+  }
+  return moved;
+}
