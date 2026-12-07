@@ -19,7 +19,7 @@ interface Slide { src: string; alt: string; }
         <button type="button" class="arrow prev" (click)="prev()" aria-label="Previous slide">‹</button>
         <button type="button" class="arrow next" (click)="next()" aria-label="Next slide">›</button>
       </div>
-      <div class="bar">
+      <div class="bar container">
         <span class="label">YOUR MATERIALS. OUR FULL ATTENTION.</span>
         <div class="controls">
           <button type="button" class="bar-arrow" (click)="prev()" aria-label="Previous slide">‹</button>
@@ -39,6 +39,7 @@ interface Slide { src: string; alt: string; }
   `,
   styles: `
     :host{display:block}
+    .viewport{max-width:1920px;margin-inline:auto}
     .viewport{position:relative;aspect-ratio:1600/398;background:#152c2f;overflow:hidden}
     .slide{position:absolute;inset:0;opacity:0;transition:opacity .7s ease;pointer-events:none}
     .slide.active{opacity:1;pointer-events:auto}
