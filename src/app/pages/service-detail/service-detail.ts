@@ -1,19 +1,29 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { SERVICES } from '../../data/site.data';
 import { SERVICE_PRICING, MAX_QUOTE_SAMPLES, quoteSampleCount } from '../../data/service-pricing';
-import { CONTACT } from '../../data/site.data';
 import { PageHeader } from '../../shared/page-header';
 import { SemFrame } from '../../shared/sem-frame';
 import { CtaBand } from '../../shared/cta-band';
 import { NotFoundPage } from '../not-found/not-found';
+import { ServiceRequestForm } from '../../shared/service-request-form';
 
 @Component({
   selector: 'app-service-detail-page',
-  imports: [RouterLink, PageHeader, SemFrame, CtaBand, NotFoundPage],
+  imports: [RouterLink, PageHeader, SemFrame, CtaBand, NotFoundPage, ServiceRequestForm],
   template: `
     @if (service(); as s) {
+      @if (pricing() && pricing().startingUsd != null) {
+        <button type="button" class="btn btn-primary floating-request" (click)="openRequest()">Send my service request <span aria-hidden="true">↗</span></button>
+        <dialog #requestDialog class="request-dialog" aria-labelledby="request-dialog-title" (close)="requestForm.clearSecret()">
+          <button type="button" class="close" aria-label="Close" (click)="requestDialog.close()">×</button>
+          <span class="eyebrow">Service request</span>
+          <h2 id="request-dialog-title" class="dialog-title">{{ s.title }}</h2>
+          <p class="muted">{{ pricing().unit === 'sample' ? quantity() + (quantity() === 1 ? ' specimen' : ' specimens') + ' · ' : '' }}Price to be confirmed by the lab in your Client Portal.</p>
+          <app-service-request-form #requestForm [slug]="s.slug" [quantity]="quantity()" (done)="requestDialog.close()" />
+        </dialog>
+      }
       <app-page-header
         [eyebrow]="'Service · ' + s.short"
         [title]="s.title"
@@ -59,15 +69,9 @@ import { NotFoundPage } from '../not-found/not-found';
                 <p class="quote-price">Included if needed</p>
                 <p class="muted">Optional preparation for eligible SEM work. The laboratory confirms suitability.</p>
               }
-              @if (price.startingUsd !== null && signedIn() === false) {
-                <p class="muted signin-note">Sign in to your Client Portal to request this service. New to Houston EM? Register with your first quote request.</p>
-                <a routerLink="/portal" [queryParams]="{ orderService: s.slug, samples: quantity() }" class="btn btn-primary">Sign in to request ↗</a>
-                <a routerLink="/portal" [queryParams]="{ orderService: s.slug, samples: quantity(), register: 1 }" class="text-link">New client? Register ↗</a>
-              } @else if (price.unit === 'project' || price.startingUsd === null || validSamples()) {
-                @if (price.startingUsd !== null) {
-                  <a [routerLink]="['/services', s.slug, 'order']" [queryParams]="{ samples: quantity() }" class="btn btn-primary">Send my service request ↗</a>
-                }
-                <a [href]="quoteMailto(s.title)" class="text-link">Email us instead ↗</a>
+              @if (price.startingUsd !== null && (price.unit === 'project' || validSamples())) {
+                <button type="button" class="btn btn-primary" (click)="openRequest()">Send my service request ↗</button>
+                @if (signedIn() === false) { <p class="muted signin-note">New clients get a Client Portal account with the request. Already a client? <a routerLink="/portal" [queryParams]="{ orderService: s.slug, samples: quantity() }">Sign in first ↗</a></p> }
               }
             </aside>
           }
@@ -97,6 +101,13 @@ import { NotFoundPage } from '../not-found/not-found';
     }
   `,
   styles: `
+    .floating-request{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;gap:14px;padding:14px 28px;border-radius:999px;box-shadow:0 12px 30px rgba(0,0,0,.22)}
+    @media(max-width:560px){.floating-request{bottom:76px}}
+    .request-dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 32px);border:0;border-radius:var(--radius,4px);padding:32px;color:var(--ink);background:var(--surface,#fff);box-shadow:0 30px 80px rgba(0,0,0,.25)}
+    .request-dialog::backdrop{background:rgba(10,25,28,.55)}
+    .request-dialog .close{position:absolute;top:12px;right:14px;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:var(--muted)}
+    .dialog-title{font-size:1.6rem;margin:.4rem 0}.request-dialog>.muted{margin-bottom:1.2rem}
+    @media(max-width:560px){.request-dialog{padding:24px 18px}}
     .detail-layout{display:grid;gap:2rem;align-items:start}
     @media(min-width:900px){.detail-layout{grid-template-columns:minmax(0,1fr) minmax(17rem,22rem);gap:3rem}.quote-card{position:sticky;top:1.5rem}}
     .specs{margin:0;border-top:1px solid var(--line)}.specs>div{padding:.9rem 0;border-bottom:1px solid var(--line)}.specs dt{font-weight:600;font-size:.9rem}.specs dd{margin:.2rem 0 0;color:var(--muted);font-size:.88rem}
@@ -167,11 +178,9 @@ export class ServiceDetailPage {
   protected readonly pricing = computed(() => SERVICE_PRICING[this.slug()]);
   protected readonly samples = signal('1');
   protected readonly maxSamples = MAX_QUOTE_SAMPLES;
-  protected quoteMailto(title: string): string {
-    const scope = this.pricing()?.unit === 'sample' ? `${this.quantity()} ${this.quantity() === 1 ? 'specimen' : 'specimens'}` : '1 project';
-    const body = [`Service: ${title}`, `Quantity: ${scope}`, '', 'Material and condition:', '', 'What we need to find out:', '', 'Deadline:'].join('\n');
-    return `mailto:${CONTACT.email}?subject=${encodeURIComponent(`Quote request — ${title}`)}&body=${encodeURIComponent(body)}`;
-  }
+  private readonly requestDialog = viewChild<ElementRef<HTMLDialogElement>>('requestDialog');
+  /** Opens the service request form over the page instead of going to a separate page. */
+  protected openRequest() { this.requestDialog()?.nativeElement.showModal(); }
   protected readonly validSamples = computed(() => /^\d+$/.test(this.samples()) && Number(this.samples()) >= 1 && Number(this.samples()) <= MAX_QUOTE_SAMPLES);
   protected readonly quantity = computed(() => this.pricing()?.unit === 'sample' ? quoteSampleCount(this.samples()) : 1);
   protected readonly related = computed(() => {
