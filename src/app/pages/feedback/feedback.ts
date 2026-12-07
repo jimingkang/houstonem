@@ -4,7 +4,12 @@ import { RouterLink } from '@angular/router';
 import { CONTACT } from '../../data/site.data';
 import { PageHeader } from '../../shared/page-header';
 
-/** Client feedback form. Entries go to the lab's administration page; they are not published. */
+type PublicFeedback = { id: number; name: string; company: string; rating: number; comments: string; date: string };
+
+/**
+ * Client feedback form, plus up to 10 entries the lab has published. Only entries whose
+ * authors agreed to be shown, and that an administrator published, appear here.
+ */
 @Component({
   selector: 'app-feedback-page',
   imports: [PageHeader, FormsModule, RouterLink],
@@ -14,6 +19,24 @@ import { PageHeader } from '../../shared/page-header';
       title="How was your experience with Houston Electron Microscopy?"
       lead="Tell us what went well and what we could do better. Your feedback goes straight to the lab team."
     />
+
+    @if (published().length) {
+      <section class="section testimonials" aria-labelledby="clients-say">
+        <div class="container">
+          <span class="eyebrow">Client feedback</span>
+          <h2 id="clients-say">What our clients say</h2>
+          <div class="quotes">
+            @for (entry of published(); track entry.id) {
+              <figure class="card quote">
+                <div class="rating" [attr.aria-label]="entry.rating + ' out of 5 stars'">{{ '★'.repeat(entry.rating) }}<span class="dim">{{ '★'.repeat(5 - entry.rating) }}</span></div>
+                <blockquote>{{ entry.comments }}</blockquote>
+                <figcaption><strong>{{ entry.name }}</strong>@if (entry.company) { · {{ entry.company }} }<small>{{ entry.date }}</small></figcaption>
+              </figure>
+            }
+          </div>
+        </div>
+      </section>
+    }
 
     <section class="section">
       <div class="container split">
@@ -51,6 +74,7 @@ import { PageHeader } from '../../shared/page-header';
               <label><span>Comments <span class="req" aria-hidden="true">*</span></span>
                 <textarea name="comments" rows="6" maxlength="4000" required [(ngModel)]="comments" [disabled]="busy()" placeholder="What did we do well? What could we improve?"></textarea>
               </label>
+              <label class="check"><input type="checkbox" name="allowPublic" [(ngModel)]="allowPublic" [disabled]="busy()"><span>Houston EM may show my feedback on this page, with my first name, last initial and company</span></label>
               <label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off" [(ngModel)]="website"></label>
               <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Sending…' : 'Send feedback' }}</button>
             </form>
@@ -90,6 +114,18 @@ import { PageHeader } from '../../shared/page-header';
     .note, .optional { color: var(--muted); font-size: 0.8125rem; font-weight: 400; }
     .req { color: var(--primary); }
     .error { color: #8a3326; }
+    .check { flex-direction: row; align-items: flex-start; gap: 0.6rem; font-weight: 400; }
+    .check input { width: 1.1rem; height: 1.1rem; min-height: 0; margin-top: 0.15rem; flex: none; accent-color: var(--primary); }
+    .testimonials { padding-bottom: 0; }
+    .testimonials h2 { margin: 0.5rem 0 1.5rem; font-size: clamp(1.5rem, 3vw, 2.125rem); }
+    .quotes { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+    .quote { display: flex; flex-direction: column; gap: 0.75rem; margin: 0; overflow-wrap: anywhere; }
+    .quote .rating { color: #e0a100; font-size: 1.1rem; letter-spacing: 0.05em; }
+    .quote .dim { color: var(--line); }
+    .quote blockquote { margin: 0; white-space: pre-line; color: var(--ink); flex: 1; }
+    .quote figcaption { font-size: 0.875rem; color: var(--muted); }
+    .quote figcaption strong { color: var(--ink); }
+    .quote small { display: block; font-size: 0.75rem; }
     .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
     .btn { align-self: flex-start; }
     .card p { color: var(--muted); }
@@ -104,6 +140,8 @@ export class FeedbackPage implements OnInit {
   protected readonly busy = signal(false);
   protected readonly sent = signal(false);
   protected readonly error = signal('');
+  protected readonly published = signal<PublicFeedback[]>([]);
+  protected allowPublic = false;
   protected name = '';
   protected company = '';
   protected email = '';
@@ -112,6 +150,7 @@ export class FeedbackPage implements OnInit {
 
   /** Signed-in clients get their name, company and email filled in. */
   async ngOnInit() {
+    void this.loadPublished();
     try {
       const response = await fetch('/api/portal');
       if (!response.ok) return;
@@ -120,6 +159,13 @@ export class FeedbackPage implements OnInit {
       if (!this.company) this.company = customer?.company ?? '';
       if (!this.email) this.email = customer?.email ?? '';
     } catch { /* Not signed in or offline: the form starts empty. */ }
+  }
+
+  private async loadPublished() {
+    try {
+      const response = await fetch('/api/feedback');
+      if (response.ok) this.published.set((await response.json()).feedback ?? []);
+    } catch { /* Leave the list hidden. */ }
   }
 
   protected async submit(invalid: boolean) {
@@ -134,7 +180,7 @@ export class FeedbackPage implements OnInit {
       const response = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: this.name, company: this.company, email: this.email, rating: this.rating(), comments: this.comments, website: this.website }),
+        body: JSON.stringify({ name: this.name, company: this.company, email: this.email, rating: this.rating(), comments: this.comments, allowPublic: this.allowPublic, website: this.website }),
       });
       const result = await response.json().catch(() => ({}));
       if (response.status === 404) throw new Error('Feedback is not available yet. Please try again later or email the lab.');

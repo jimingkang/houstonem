@@ -1,5 +1,5 @@
 import { initializeOrders } from './orders.mjs';
-import { FEEDBACK_SCHEMA } from './feedback.mjs';
+import { initializeFeedbackSqlite } from './feedback.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -17,7 +17,7 @@ export function openDatabase(directory = process.env.DATA_DIR || process.env.POC
   db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;');
   db.exec(PORTAL_SCHEMA);
   initializeOrders(db);
-  db.exec(FEEDBACK_SCHEMA);
+  initializeFeedbackSqlite(db);
   return db;
 }
 export function addCustomer(db, email, password, name, company) {

@@ -14,7 +14,7 @@ type Order = {
 
 type Inquiry = { id: string; customer_id: number; status: string; contact_name: string; contact_email: string; company: string; phone: string; contact_method: string; project: string; order_id: string | null; created_at: string };
 
-type Feedback = { id: number; name: string; company: string; email: string; rating: number; comments: string; created_at: string };
+type Feedback = { id: number; name: string; company: string; email: string; rating: number; comments: string; created_at: string; allow_public: boolean; published: boolean };
 
 type CustomerProfile = {
   customer: Customer;
@@ -108,6 +108,8 @@ type CustomerProfile = {
                 <div class="feedback-head"><span><strong>{{ entry.name }}</strong>@if (entry.company) { · {{ entry.company }} }<small><a [href]="'mailto:' + entry.email">{{ entry.email }}</a> · {{ entry.created_at.slice(0, 10) }}</small></span>
                   <span class="rating" [attr.aria-label]="entry.rating + ' out of 5'">{{ '★'.repeat(entry.rating) }}<span class="dim">{{ '★'.repeat(5 - entry.rating) }}</span></span></div>
                 <p class="notes">{{ entry.comments }}</p>
+                <p class="muted">@if (entry.published) { <strong>Shown on the Feedback page</strong> } @else if (entry.allow_public) { Client agreed to be shown on the website. Not published. } @else { Private: the client did not agree to be shown on the website. }</p>
+                @if (entry.allow_public) { <button type="button" class="btn btn-outline publish" [disabled]="saving()" (click)="publishFeedback(entry.id, !entry.published)">{{ entry.published ? 'Remove from Feedback page' : 'Show on Feedback page' }}</button> }
                 <div class="danger">@if (confirmDelete() === 'feedback-' + entry.id) { <span>Delete this feedback for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('feedback', '' + entry.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> } } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set('feedback-' + entry.id)">Delete feedback</button> }</div>
               </article>
             } @empty { <p>No feedback yet.</p> }
@@ -176,6 +178,7 @@ type CustomerProfile = {
     .feedback-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
     .rating { color: #e0a100; font-size: 1.15rem; letter-spacing: .05em; white-space: nowrap; }
     .rating .dim { color: var(--line); }
+    .feedback .publish { width: fit-content; }
     .muted { color: var(--muted); font-size: .85rem; }
     .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
     .btn-danger { background: #b3261e; color: #fff; border: 1px solid #b3261e; }
@@ -302,6 +305,10 @@ export class AdminPage implements OnInit {
   protected async remove(kind: 'orders' | 'inquiries' | 'feedback', id: string) {
     const done = { orders: 'Service deleted.', inquiries: 'Inquiry deleted.', feedback: 'Feedback deleted.' }[kind];
     if (await this.save(kind + '/' + encodeURIComponent(id) + '/delete', {}, done)) this.confirmDelete.set(null);
+  }
+
+  protected async publishFeedback(id: number, published: boolean) {
+    await this.save('feedback/' + id + '/publish', { published }, published ? 'Feedback is now shown on the Feedback page (up to the 10 most recent).' : 'Feedback removed from the Feedback page.');
   }
 
   protected async setInquiryStatus(inquiryId: string, status: 'Open' | 'Closed') {

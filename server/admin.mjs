@@ -1,7 +1,7 @@
 import { mutateAdmin } from './admin-actions.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
 import { sendOrderFile } from './order-files.mjs';
-import { deleteFeedback, feedbackDeletePath, listFeedback } from './feedback.mjs';
+import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, setFeedbackPublished } from './feedback.mjs';
 
 const PAGE_SIZE = 25;
 
@@ -10,6 +10,8 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer) {
   if (!user.isAdmin) return json(403, { error: 'Administrator access is required.' });
   const removeFeedback = req.method === 'POST' && feedbackDeletePath.exec(url.pathname);
   if (removeFeedback) return deleteFeedback(json, db, removeFeedback[1]);
+  const publishFeedback = req.method === 'POST' && feedbackPublishPath.exec(url.pathname);
+  if (publishFeedback) return setFeedbackPublished(req, json, db, publishFeedback[1]);
   if (req.method === 'POST') return mutateAdmin(req, json, db, url.pathname);
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
 
