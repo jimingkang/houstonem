@@ -46,7 +46,7 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
                   <li><a [routerLink]="['/services', slug]" class="mono">{{ serviceName(slug) }}</a></li>
                 }
               </ul>
-              <button type="button" class="btn btn-primary" (click)="quote.open()">Get a quote ↗</button>
+              <button type="button" class="btn btn-primary" (click)="quote.open()">Get Started ↗</button>
             </div>
           </article>
         }

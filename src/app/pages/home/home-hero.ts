@@ -12,7 +12,7 @@ import { QuoteDialog } from '../../shared/quote-dialog';
           <p class="motto hero-motto">Focus. See. Solve.</p>
           <h1>Small details.<br>Definitive <em>answers.</em></h1>
           <p>See beyond the surface. Expert electron microscopy and materials analysis that turn complex questions into clear, actionable insight.</p>
-          <form class="quote-bar" (submit)="$event.preventDefault(); quote.open(need.value)"><label class="sr-only" for="hero-need">What do you need tested?</label><input id="hero-need" #need type="text" maxlength="200" placeholder="What do you need tested?"><button class="btn btn-primary" type="submit">Get a quote <span>↗</span></button></form>
+          <form class="quote-bar" (submit)="$event.preventDefault(); quote.open(need.value)"><label class="sr-only" for="hero-need">What do you need tested?</label><input id="hero-need" #need type="text" maxlength="200" placeholder="What do you need tested?"><button class="btn btn-primary" type="submit">Get Started <span>↗</span></button></form>
           <div class="actions"><a class="explore" routerLink="/services">Explore our capabilities <span>→</span></a></div>
         </div>
         <div class="visual">
