@@ -1,4 +1,4 @@
-import { Component, ElementRef, viewChild } from '@angular/core';
+import { Component, ElementRef, output, viewChild } from '@angular/core';
 import { QuoteForm } from './quote-form';
 
 /** The shared project inquiry form in a modal dialog, opened from the home page quote bar. */
@@ -6,7 +6,7 @@ import { QuoteForm } from './quote-form';
   selector: 'app-quote-dialog',
   imports: [QuoteForm],
   template: `
-    <dialog #dialog class="quote-dialog" aria-labelledby="quote-dialog-title" (close)="form.clearSecret()">
+    <dialog #dialog class="quote-dialog" aria-labelledby="quote-dialog-title" (close)="form.clearSecret(); closed.emit()">
       <button type="button" class="close" aria-label="Close" (click)="close()">×</button>
       <app-quote-form #form titleId="quote-dialog-title" (done)="close()" />
     </dialog>
@@ -19,6 +19,8 @@ import { QuoteForm } from './quote-form';
   `,
 })
 export class QuoteDialog {
+  /** Emitted whenever the dialog closes, e.g. so a list can show a just-sent inquiry. */
+  readonly closed = output();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly form = viewChild.required(QuoteForm);
 
