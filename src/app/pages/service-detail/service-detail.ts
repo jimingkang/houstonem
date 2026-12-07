@@ -20,7 +20,13 @@ import { ServiceRequestForm } from '../../shared/service-request-form';
           <button type="button" class="close" aria-label="Close" (click)="requestDialog.close()">×</button>
           <span class="eyebrow">Service request</span>
           <h2 id="request-dialog-title" class="dialog-title">{{ s.title }}</h2>
-          <p class="muted">{{ pricing().unit === 'sample' ? quantity() + (quantity() === 1 ? ' specimen' : ' specimens') + ' · ' : '' }}Price to be confirmed by the lab in your Client Portal.</p>
+          <p class="muted">Pricing depends on your materials and scope. The lab confirms the price in your Client Portal.</p>
+          @if (pricing().unit === 'sample') {
+            <label class="quantity">Number of specimens
+              <input type="number" min="1" [max]="maxSamples" step="1" [value]="samples()" (input)="samples.set($event.target.value)">
+            </label>
+            @if (!validSamples()) { <p class="muted" role="status">Enter a whole number between 1 and {{ maxSamples }}.</p> }
+          }
           <app-service-request-form #requestForm [slug]="s.slug" [quantity]="quantity()" (done)="requestDialog.close()" />
         </dialog>
       }
@@ -53,28 +59,6 @@ import { ServiceRequestForm } from '../../shared/service-request-form';
             }
             <app-sem-frame [image]="s.image" [priority]="true" sizes="(min-width: 1024px) 60vw, 100vw" />
           </div>
-          @if (pricing(); as price) {
-            <aside class="quote-card" aria-label="Service request">
-              <span class="eyebrow">{{ price.category }}</span>
-              <h2>Service request</h2>
-              @if (price.startingUsd !== null) {
-                <p class="muted">Pricing depends on your materials and scope. Send your service request and the lab will confirm the price in your Client Portal.</p>
-                @if (price.unit === 'sample') {
-                  <label class="quantity">Number of specimens
-                    <input type="number" min="1" [max]="maxSamples" step="1" [value]="samples()" (input)="samples.set($event.target.value)">
-                  </label>
-                  @if (!validSamples()) { <p class="muted" role="status">Enter a whole number between 1 and {{ maxSamples }}.</p> }
-                }
-              } @else {
-                <p class="quote-price">Included if needed</p>
-                <p class="muted">Optional preparation for eligible SEM work. The laboratory confirms suitability.</p>
-              }
-              @if (price.startingUsd !== null && (price.unit === 'project' || validSamples())) {
-                <button type="button" class="btn btn-primary" (click)="openRequest()">Send my service request ↗</button>
-                @if (signedIn() === false) { <p class="muted signin-note">New clients get a Client Portal account with the request. Already a client? <a routerLink="/portal" [queryParams]="{ orderService: s.slug, samples: quantity() }">Sign in first ↗</a></p> }
-              }
-            </aside>
-          }
         </div>
       </section>
 
@@ -106,10 +90,10 @@ import { ServiceRequestForm } from '../../shared/service-request-form';
     .request-dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 32px);border:0;border-radius:var(--radius,4px);padding:32px;color:var(--ink);background:var(--surface,#fff);box-shadow:0 30px 80px rgba(0,0,0,.25)}
     .request-dialog::backdrop{background:rgba(10,25,28,.55)}
     .request-dialog .close{position:absolute;top:12px;right:14px;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:var(--muted)}
-    .dialog-title{font-size:1.6rem;margin:.4rem 0}.request-dialog>.muted{margin-bottom:1.2rem}
+    .dialog-title{font-size:1.6rem;margin:.4rem 0}.request-dialog>.muted{margin-bottom:1.2rem}.request-dialog .quantity{margin-bottom:1rem}
     @media(max-width:560px){.request-dialog{padding:24px 18px}}
     .detail-layout{display:grid;gap:2rem;align-items:start}
-    @media(min-width:900px){.detail-layout{grid-template-columns:minmax(0,1fr) minmax(17rem,22rem);gap:3rem}.quote-card{position:sticky;top:1.5rem}}
+    .detail-layout{max-width:56rem;margin-inline:auto;padding-bottom:5rem}
     .specs{margin:0;border-top:1px solid var(--line)}.specs>div{padding:.9rem 0;border-bottom:1px solid var(--line)}.specs dt{font-weight:600;font-size:.9rem}.specs dd{margin:.2rem 0 0;color:var(--muted);font-size:.88rem}
     .quote-card{display:grid;gap:.8rem;padding:1.5rem;background:#edf3f3;border:1px solid var(--line);border-radius:var(--radius)}.quote-card h2{font-size:1.55rem}.quote-price{font-size:1.75rem;font-weight:650;line-height:1.2}.quote-price small{font-size:.76rem;font-weight:400;color:var(--muted)}.muted{font-size:.8rem;color:var(--muted)}.quantity{display:grid;gap:.35rem;font-size:.85rem}.quantity input{width:100%;min-height:2.6rem;padding:.5rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}.estimate{display:flex;justify-content:space-between;gap:.75rem;border-block:1px solid var(--line);padding:.75rem 0;font-size:.9rem}.quote-card .btn{margin-top:.3rem}
     .chips {
@@ -169,8 +153,6 @@ import { ServiceRequestForm } from '../../shared/service-request-form';
   `,
 })
 export class ServiceDetailPage {
-  /** null while checking; requesting a quotable service needs a signed-in Client Portal account. */
-  protected readonly signedIn = signal<boolean | null>(null);
 
   readonly slug = input.required<string>();
 
@@ -189,7 +171,6 @@ export class ServiceDetailPage {
   });
 
   constructor() {
-    fetch('/api/portal').then(response => this.signedIn.set(response.ok)).catch(() => this.signedIn.set(false));
     const title = inject(Title);
     effect(() => {
       this.slug();
