@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, effect, inject, input, signal, viewChi
 import { RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { SERVICES } from '../../data/site.data';
+import { SERVICE_EXPERTISE } from '../../data/service-expertise';
 import { SERVICE_PRICING, MAX_QUOTE_SAMPLES, quoteSampleCount } from '../../data/service-pricing';
 import { PageHeader } from '../../shared/page-header';
 import { SemFrame } from '../../shared/sem-frame';
@@ -59,6 +60,62 @@ import { ServiceRequestForm } from '../../shared/service-request-form';
             }
             <app-sem-frame [image]="s.image" [priority]="true" sizes="(min-width: 1024px) 60vw, 100vw" />
           </div>
+          @if (expertise(); as x) {
+            <section class="expert" aria-labelledby="overview-title">
+              <span class="eyebrow">The science</span>
+              <h2 id="overview-title" class="h2">Understanding {{ s.short }}</h2>
+              <div class="prose">
+                @for (p of x.overview; track $index) {
+                  <p>{{ p }}</p>
+                }
+              </div>
+            </section>
+
+            <section class="expert" aria-labelledby="range-title">
+              <span class="eyebrow">What HEM brings</span>
+              <h2 id="range-title" class="h2">Our {{ s.short }} capabilities</h2>
+              <p class="prose">{{ x.expertiseIntro }}</p>
+              <dl class="range">
+                @for (r of x.specs; track r.term) {
+                  <div>
+                    <dt>{{ r.term }}</dt>
+                    <dd>{{ r.value }}@if (r.draft) { <span class="draft">[Draft: confirm] {{ r.draft }}</span> }</dd>
+                  </div>
+                }
+              </dl>
+            </section>
+
+            <section class="expert" aria-labelledby="cases-title">
+              <span class="eyebrow">Project examples</span>
+              <h2 id="cases-title" class="h2">How HEM helped</h2>
+              @for (c of x.cases; track c.title) {
+                <article class="case">
+                  <h3>{{ c.title }}</h3>
+                  @if (c.image; as im) {
+                    <figure class="case-figure">
+                      <img [src]="im.src" [alt]="im.alt" [width]="im.width" [height]="im.height" loading="lazy" decoding="async" />
+                      <figcaption>{{ im.caption }}</figcaption>
+                    </figure>
+                  }
+                  @if (c.table; as t) {
+                    <div class="table-wrap">
+                      <table>
+                        <caption>{{ t.caption }}</caption>
+                        <thead><tr>@for (h of t.columns; track $index) { <th scope="col">{{ h }}</th> }</tr></thead>
+                        <tbody>
+                          @for (row of t.rows; track $index) {
+                            <tr>@for (cell of row; track $index) { <td>{{ cell }}</td> }</tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                  <p>{{ c.text }}</p>
+                  @if (c.draft) { <p class="draft">[Draft: confirm] {{ c.draft }}</p> }
+                </article>
+              }
+            </section>
+          }
         </div>
       </section>
 
@@ -94,6 +151,21 @@ import { ServiceRequestForm } from '../../shared/service-request-form';
     @media(max-width:560px){.request-dialog{padding:24px 18px}}
     .detail-layout{display:grid;gap:2rem;align-items:start}
     .detail-layout{max-width:56rem;margin-inline:auto;padding-bottom:5rem}
+    .expert{display:grid;gap:1rem;padding-top:2.5rem;border-top:1px solid var(--line)}
+    .range{margin:0;border-top:1px solid var(--line)}.range>div{display:grid;gap:.25rem;padding:.75rem 0;border-bottom:1px solid var(--line)}
+    @media(min-width:640px){.range>div{grid-template-columns:12rem 1fr;gap:1.5rem}}
+    .range dt{font-weight:600;font-size:.9rem}.range dd{margin:0;color:var(--muted);font-size:.92rem}
+    .case{display:grid;gap:.85rem;padding:1.5rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+    .case h3{font-size:1.2rem;margin:0}.case p{margin:0;line-height:1.6}
+    .case-figure{margin:0}.case-figure img{display:block;width:100%;height:auto;background:var(--ink);border-radius:var(--radius)}
+    .case-figure figcaption{margin-top:.45rem;font-size:.8rem;color:var(--muted)}
+    .table-wrap{overflow-x:auto}
+    .case table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+    .case caption{text-align:left;font-size:.8rem;color:var(--muted);padding-bottom:.4rem}
+    .case th,.case td{padding:.45rem .6rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    .case th{font-weight:600;background:var(--primary-soft)}
+    .draft{display:block;margin-top:.35rem;padding:.4rem .6rem;font-size:.8rem;color:#7a4b00;background:#fff4d6;border:1px dashed #d9a400;border-radius:4px}
+    p.draft{margin:0}
     .specs{margin:0;border-top:1px solid var(--line)}.specs>div{padding:.9rem 0;border-bottom:1px solid var(--line)}.specs dt{font-weight:600;font-size:.9rem}.specs dd{margin:.2rem 0 0;color:var(--muted);font-size:.88rem}
     .quote-card{display:grid;gap:.8rem;padding:1.5rem;background:#edf3f3;border:1px solid var(--line);border-radius:var(--radius)}.quote-card h2{font-size:1.55rem}.quote-price{font-size:1.75rem;font-weight:650;line-height:1.2}.quote-price small{font-size:.76rem;font-weight:400;color:var(--muted)}.muted{font-size:.8rem;color:var(--muted)}.quantity{display:grid;gap:.35rem;font-size:.85rem}.quantity input{width:100%;min-height:2.6rem;padding:.5rem;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}.estimate{display:flex;justify-content:space-between;gap:.75rem;border-block:1px solid var(--line);padding:.75rem 0;font-size:.9rem}.quote-card .btn{margin-top:.3rem}
     .chips {
@@ -158,6 +230,7 @@ export class ServiceDetailPage {
 
   protected readonly service = computed(() => SERVICES.find((s) => s.slug === this.slug()));
   protected readonly pricing = computed(() => SERVICE_PRICING[this.slug()]);
+  protected readonly expertise = computed(() => SERVICE_EXPERTISE[this.slug()]);
   protected readonly samples = signal('1');
   protected readonly maxSamples = MAX_QUOTE_SAMPLES;
   private readonly requestDialog = viewChild<ElementRef<HTMLDialogElement>>('requestDialog');
