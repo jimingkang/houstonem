@@ -9,7 +9,7 @@ import { transaction } from './transactions.mjs';
 import { seedPostgresDemo } from './seed-postgres.mjs';
 import { addCustomer, openDatabase } from './db.mjs';
 import { seedLocalAdministrator, seedTestCustomer } from './seed-test.mjs';
-import { ensureDefaultAdmin } from './default-admin.mjs';
+import { createBuiltInAdmin } from './builtin-admin.mjs';
 import { createChatHandler } from './chat.mjs';
 import { customerInquiries, customerOrders, migrateInquiryOrders } from './orders.mjs';
 import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
@@ -47,6 +47,7 @@ export function createPortalServer(db = openDatabase(), options = {}) {
     await target.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(session), customerId, Date.now() + seconds * 1000);
     res.setHeader('Set-Cookie', `hem_session=${session}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${seconds}${process.env.NODE_ENV==='production'?'; Secure':''}`);
   };
+  const builtInAdmin = createBuiltInAdmin(options.builtInAdmin);
   const dummySalt = randomBytes(16).toString('hex');
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -66,9 +67,9 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         if (media !== requiredMedia) return json(415,{error:'Expected ' + requiredMedia + '.'});
       }
       const token = /(?:^|;\s*)hem_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
-      const user = token && await db.prepare('SELECT c.id,c.email,c.name,c.company,EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin" FROM sessions s JOIN customers c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires>?').get(hash(token),Date.now());
+      const user = builtInAdmin.verify(token) || token && await db.prepare('SELECT c.id,c.email,c.name,c.company,EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin" FROM sessions s JOIN customers c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires>?').get(hash(token),Date.now());
       if (path.startsWith('/api/admin/')) return await serveAdmin(req,res,json,db,user && asCustomer(user),url,asCustomer);
-      if (path === '/api/service-orders' && req.method === 'POST') return await submitServiceOrder(req,json,db,user && asCustomer(user),{ allowSignup: () => allowSignup(req.socket.remoteAddress), startSession: (customerId, tx) => sessionCookie(res, customerId, 8 * 60 * 60, tx), clearSession: () => res.removeHeader('Set-Cookie') });
+      if (path === '/api/service-orders' && req.method === 'POST') return await submitServiceOrder(req,json,db,user && !user.builtIn ? asCustomer(user) : null,{ allowSignup: () => allowSignup(req.socket.remoteAddress), startSession: (customerId, tx) => sessionCookie(res, customerId, 8 * 60 * 60, tx), clearSession: () => res.removeHeader('Set-Cookie') });
       if (path === '/api/feedback' && req.method === 'GET') return json(200,{feedback:await publicFeedback(db)});
       if (path === '/api/feedback' && req.method === 'POST') return await submitFeedback(req,json,db);
       if (path === '/api/chat' && req.method === 'POST') return await chat(req,json,db,user);
@@ -80,6 +81,12 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         let raw = ''; for await (const chunk of req) { raw += chunk; if (raw.length > 4096) return json(413,{error:'Request too large.'}); }
         let body; try { body=JSON.parse(raw); } catch { return json(400,{error:'Invalid request.'}); }
         if (typeof body?.email !== 'string' || typeof body.password !== 'string' || body.password.length>256) return json(400,{error:'Email and password required.'});
+        if (builtInAdmin.matches(body.email, body.password)) {
+          attempts.delete(ip);
+          const seconds = 8 * 60 * 60;
+          res.setHeader('Set-Cookie', `hem_session=${builtInAdmin.token(seconds)}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${seconds}${process.env.NODE_ENV==='production'?'; Secure':''}`);
+          return json(200,{ok:true});
+        }
         const customer = await db.prepare('SELECT * FROM customers WHERE email=?').get(body.email.trim().toLowerCase());
         const candidate = await derive(body.password,customer?.salt || dummySalt,64);
         if (!customer || !timingSafeEqual(candidate,Buffer.from(customer.password_hash,'hex'))) return json(401,{error:'Email or password is incorrect.'});
@@ -129,10 +136,7 @@ export async function startServer() {
     if (external && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
     if (!external && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
     if (!external && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
-    const bootstrap = await ensureDefaultAdmin(db);
-    if (bootstrap === 'created') console.warn('WARNING: created the test administrator admin / admin. Set ADMIN_BOOTSTRAP=0 and remove it before going live.');
-    if (bootstrap === 'promoted') console.warn('WARNING: the account "admin" was made an administrator. Set ADMIN_BOOTSTRAP=0 to stop this.');
-    if (bootstrap === null && process.env.ADMIN_BOOTSTRAP !== '0') console.warn('Note: the test administrator "admin" is enabled. Set ADMIN_BOOTSTRAP=0 to turn it off.');
+    if (process.env.ADMIN_BOOTSTRAP !== '0') console.warn('WARNING: the built-in test administrator admin / admin can sign in. Set ADMIN_BOOTSTRAP=0 to turn it off before going live.');
     const moved = await migrateInquiryOrders(db);
     if (moved) console.log(`Moved ${moved} project inquiries saved as orders to inquiries.`);
     console.log(!external ? 'Database: SQLite (DATABASE_URL and DB_NAME not set)' : kind === 'MySQL' ? 'Database: MySQL (tables created if missing)'

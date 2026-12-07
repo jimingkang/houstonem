@@ -95,11 +95,11 @@ Click **Create**, then **Run NPM Install** (it installs only `mysql2` and `pg`),
 
 ## Test administrator admin / admin
 
-For testing, the server creates the administrator `admin` with password `admin` on
-startup if it is missing (an existing `admin` account keeps its password and is made an
-administrator). The log then shows a WARNING line. Before real customers use the site,
-add the environment variable `ADMIN_BOOTSTRAP=0`, restart, and delete that account or
-give it a strong password.
+For testing, the Client Portal accepts the built-in administrator `admin` with password
+`admin`. It is checked in the code, not in the database, so it works even with an empty
+database, and it has full administrator rights. The log shows a WARNING line while it is
+on. Before real customers use the site, add the environment variable
+`ADMIN_BOOTSTRAP=0` and restart; the login then stops working.
 
 ## 6. Check it
 
