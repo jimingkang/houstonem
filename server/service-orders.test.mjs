@@ -32,7 +32,6 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
   };
   const portal = async cookie => (await fetch(base + '/api/portal', { headers: { Cookie: cookie } })).json();
   try {
-    assert.equal((await post('/api/service-orders', order())).status, 401);
     const cookie = await signIn('buyer@example.com', 'buyer-password-123');
     assert.equal((await post('/api/shop/orders', {}, cookie)).status, 404);
     assert.equal((await post('/api/service-orders', order(), cookie, { Origin: 'https://elsewhere.example' })).status, 403);
@@ -59,34 +58,49 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
     assert.ok(!JSON.stringify(history.orders).includes('_cents'), 'portal must not expose prices');
     const other = await signIn('other@example.com', 'other-password-123');
     assert.deepEqual((await portal(other)).orders, []);
-    const kept = await post('/api/guest-session', {}, cookie);
-    assert.equal(kept.status, 200);
-    assert.equal(kept.headers.get('set-cookie'), null);
-    assert.equal((await kept.json()).customer.id, buyer);
-    assert.equal((await post('/api/guest-session', {}, null, { Origin: 'https://elsewhere.example' })).status, 403);
-    const guest = await post('/api/guest-session', { email: 'buyer@example.com' });
-    assert.equal(guest.status, 201);
-    assert.match(guest.headers.get('set-cookie'), /HttpOnly; SameSite=Strict; Path=\/api; Max-Age=2592000/);
-    const guestCookie = guest.headers.get('set-cookie').split(';')[0];
-    const { customer: guestCustomer } = await guest.json();
-    assert.equal(guestCustomer.guest, true);
-    assert.match(guestCustomer.name, /^Guest-[0-9A-F]{8}$/);
-    assert.equal(db.prepare('SELECT name FROM customers WHERE id=?').get(guestCustomer.id).name, guestCustomer.name);
-    assert.notEqual(guestCustomer.id, buyer);
-    assert.match(guestCustomer.email, /^guest-[a-f0-9]{32}@guest\.invalid$/);
-    const reused = await post('/api/guest-session', {}, guestCookie);
-    assert.equal(reused.status, 200);
-    const reusedCustomer = (await reused.json()).customer;
-    assert.equal(reusedCustomer.id, guestCustomer.id);
-    assert.equal(reusedCustomer.name, guestCustomer.name);
-    db.prepare('UPDATE customers SET name=? WHERE id=?').run('Guest customer', guestCustomer.id);
-    assert.equal((await portal(guestCookie)).customer.name, guestCustomer.name);
-    assert.deepEqual((await portal(guestCookie)).orders, []);
-    const guestOrder = await post('/api/service-orders', order(), guestCookie);
-    assert.equal(guestOrder.status, 201);
-    const guestOrderId = (await guestOrder.json()).order.id;
-    assert.deepEqual((await portal(guestCookie)).orders.map(o => o.id), [guestOrderId]);
+    assert.equal((await post('/api/guest-session', {})).status, 401, 'guest accounts no longer exist');
+
+    // A visitor without an account requests a quote; that creates their Client Portal account.
+    const newClient = { name: 'New Client', company: 'Client Co', password: 'client-password-123', createAccount: true };
+    assert.equal((await post('/api/service-orders', order())).status, 400, 'visitors must give a name and password');
+    assert.equal((await post('/api/service-orders', { ...order(), ...newClient, password: 'short' })).status, 400);
+    const taken = await post('/api/service-orders', { ...order(), ...newClient });
+    assert.equal(taken.status, 409, 'an email that already has an account must sign in');
+    assert.match((await taken.json()).error, /Sign in/);
+    assert.equal(taken.headers.get('set-cookie'), null);
+    const visitorBody = { ...order(), ...newClient, email: 'New.Client@Example.com' };
+    const visitorOrder = await post('/api/service-orders', visitorBody);
+    assert.equal(visitorOrder.status, 201);
+    const guestCookie = visitorOrder.headers.get('set-cookie').split(';')[0];
+    const visitorResult = await visitorOrder.json();
+    const guestOrderId = visitorResult.order.id;
+    assert.deepEqual(visitorResult.account, { email: 'new.client@example.com', name: 'New Client', company: 'Client Co' });
+    assert.equal((await post('/api/service-orders', visitorBody, guestCookie)).status, 200, 'a retry from the new session stays idempotent');
+    const signedUp = await portal(guestCookie);
+    assert.equal(signedUp.customer.email, 'new.client@example.com');
+    assert.equal(signedUp.customer.guest, undefined);
+    assert.deepEqual(signedUp.orders.map(o => o.id), [guestOrderId]);
+    const clientCookie = await signIn('new.client@example.com', 'client-password-123');
+    assert.deepEqual((await portal(clientCookie)).orders.map(o => o.id), [guestOrderId]);
     assert.ok(!(await portal(cookie)).orders.some(o => o.id === guestOrderId));
+    const guestCustomer = { id: signedUp.customer.id };
+
+    // Without "create an account" the request is filed under a contact that cannot sign in.
+    const inquiryBody = { ...order(), name: 'Walk In', company: '', email: 'buyer@example.com' };
+    assert.equal((await post('/api/service-orders', { ...inquiryBody, name: '' })).status, 400, 'a name is still required');
+    const inquiry = await post('/api/service-orders', inquiryBody);
+    assert.equal(inquiry.status, 201);
+    assert.equal(inquiry.headers.get('set-cookie'), null, 'no account means no session');
+    const inquiryResult = await inquiry.json();
+    assert.equal(inquiryResult.account, undefined);
+    const retriedInquiry = await post('/api/service-orders', inquiryBody);
+    assert.equal(retriedInquiry.status, 200, 'retrying the same request does not file it twice');
+    assert.equal((await retriedInquiry.json()).order.id, inquiryResult.order.id);
+    const contact = db.prepare('SELECT c.email,c.name FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?').get(inquiryResult.order.id);
+    assert.match(contact.email, /^inquiry-[a-f0-9]{32}@inquiry\.invalid$/);
+    assert.equal(contact.name, 'Walk In');
+    assert.equal(db.prepare('SELECT shipping_email FROM orders WHERE id=?').get(inquiryResult.order.id).shipping_email, 'buyer@example.com');
+    assert.ok(!(await portal(cookie)).orders.some(o => o.id === inquiryResult.order.id), 'typing an email never exposes requests to that account');
 
     const adminGet = (resource, auth) => fetch(base + '/api/admin/' + resource, { headers: auth ? { Cookie: auth } : {} });
     for (const resource of ['customers', 'orders']) {
@@ -96,16 +110,16 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
     const admin = await signIn('admin@example.com', 'admin-password-123');
     assert.equal((await portal(admin)).customer.isAdmin, true);
     const customers = await (await adminGet('customers', admin)).json();
-    assert.equal(customers.total, 4);
-    assert.equal(customers.customers.find(c => c.id === guestCustomer.id).name, guestCustomer.name);
+    assert.equal(customers.total, 5);
+    assert.equal(customers.customers.find(c => c.id === guestCustomer.id).name, 'New Client');
     assert.equal(customers.customers.find(c => c.id === buyer).order_count, 2);
     assert.ok(customers.customers.every(c => !('password_hash' in c) && !('salt' in c)));
     assert.equal((await (await adminGet('customers?q=buyer%40example.com', admin)).json()).total, 1);
     const orders = await (await adminGet('orders', admin)).json();
-    assert.equal(orders.total, 3);
+    assert.equal(orders.total, 4);
     const guestRow = orders.orders.find(o => o.id === guestOrderId);
-    assert.equal(guestRow.customer_name, guestCustomer.name);
-    assert.equal(guestRow.shipping_email, 'buyer@example.com');
+    assert.equal(guestRow.customer_name, 'New Client');
+    assert.equal(guestRow.shipping_email, 'New.Client@Example.com');
     assert.match(guestRow.notes, /mounted metal samples/);
     assert.equal(guestRow.items[0].quantity, 3);
     assert.ok(!('request_hash' in guestRow));

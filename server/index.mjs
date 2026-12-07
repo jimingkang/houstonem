@@ -11,23 +11,33 @@ import { addCustomer, openDatabase } from './db.mjs';
 import { seedLocalAdministrator, seedTestCustomer } from './seed-test.mjs';
 import { createChatHandler } from './chat.mjs';
 import { customerOrders } from './orders.mjs';
-import { submitServiceOrder } from './service-orders.mjs';
+import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
+import { orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
 import { createStaticHandler } from './static.mjs';
 const derive = promisify(scrypt);
 const hash = value => createHash('sha256').update(value).digest('hex');
-const guestIdentity = /^guest-([a-f0-9]{32})@guest\.invalid$/;
-const guestName = identifier => 'Guest-' + identifier.slice(0, 8).toUpperCase();
 function asCustomer(user) {
-  const guest = guestIdentity.exec(user.email);
-  return { ...user, name: guest ? guestName(guest[1]) : user.name, guest: Boolean(guest), isAdmin: !guest && Boolean(user.isAdmin) };
+  // Contacts from quote requests sent without an account have a placeholder email and cannot sign in.
+  const inquiry = INQUIRY_EMAIL.test(user.email ?? '');
+  return { ...user, email: inquiry ? '' : user.email, portalAccount: !inquiry, isAdmin: !inquiry && Boolean(user.isAdmin) };
 }
 export function createPortalServer(db = openDatabase(), options = {}) {
   const chat = createChatHandler(options.chat);
   const site = options.staticDir ? createStaticHandler(options.staticDir) : null;
   const attempts = new Map();
-  const guestAttempts = new Map();
+  // Limits how many new accounts one address can open through quote requests.
+  const signupAttempts = new Map();
+  const allowSignup = ip => {
+    const now = Date.now();
+    for (const [key, limit] of signupAttempts) if (limit.until <= now) signupAttempts.delete(key);
+    const limit = signupAttempts.get(ip) || { count: 0, until: now + 900000 };
+    if (limit.count >= 20 || (!signupAttempts.has(ip) && signupAttempts.size >= 4096)) return false;
+    limit.count++;
+    signupAttempts.set(ip, limit);
+    return true;
+  };
   const sessionCookie = async (res, customerId, seconds, target = db) => {
     const session = randomBytes(32).toString('hex');
     await target.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
@@ -49,37 +59,13 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         const allowed = process.env.APP_ORIGIN ? [process.env.APP_ORIGIN] : [`http://${req.headers.host}`,`https://${req.headers.host}`];
         if (origin && !allowed.includes(origin)) return json(403,{error:'Invalid request origin.'});
         const media = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
-        const requiredMedia = reportUploadPath.test(path) ? 'multipart/form-data' : 'application/json';
+        const requiredMedia = reportUploadPath.test(path) || orderFilesPath.test(path) ? 'multipart/form-data' : 'application/json';
         if (media !== requiredMedia) return json(415,{error:'Expected ' + requiredMedia + '.'});
       }
       const token = /(?:^|;\s*)hem_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
       const user = token && await db.prepare('SELECT c.id,c.email,c.name,c.company,EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin" FROM sessions s JOIN customers c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires>?').get(hash(token),Date.now());
       if (path.startsWith('/api/admin/')) return await serveAdmin(req,res,json,db,user && asCustomer(user),url,asCustomer);
-      if (path === '/api/guest-session' && req.method === 'POST') {
-        if (user) return json(200, { customer: asCustomer(user) });
-        const now = Date.now();
-        for (const [key, limit] of guestAttempts) if (limit.until <= now) guestAttempts.delete(key);
-        const ip = req.socket.remoteAddress;
-        const limit = guestAttempts.get(ip) || { count: 0, until: now + 900000 };
-        if (limit.count >= 20 || (!guestAttempts.has(ip) && guestAttempts.size >= 4096)) {
-          return json(429, { error: 'Too many guest sessions. Please try again later or sign in.' });
-        }
-        limit.count++;
-        guestAttempts.set(ip, limit);
-        const identifier = randomBytes(16).toString('hex');
-        const email = 'guest-' + identifier + '@guest.invalid';
-        const name = guestName(identifier);
-        let id;
-        try {
-          id = await transaction(db, async tx => {
-            const customerId = Number(await addCustomer(tx, email, randomBytes(32).toString('hex'), name, ''));
-            await sessionCookie(res, customerId, 30 * 24 * 60 * 60, tx);
-            return customerId;
-          });
-        } catch (error) { res.removeHeader('Set-Cookie'); throw error; }
-        return json(201, { customer: asCustomer({ id, email, name, company: '' }) });
-      }
-      if (path === '/api/service-orders' && req.method === 'POST') return await submitServiceOrder(req,json,db,user && asCustomer(user));
+      if (path === '/api/service-orders' && req.method === 'POST') return await submitServiceOrder(req,json,db,user && asCustomer(user),{ allowSignup: () => allowSignup(req.socket.remoteAddress), startSession: (customerId, tx) => sessionCookie(res, customerId, 8 * 60 * 60, tx), clearSession: () => res.removeHeader('Set-Cookie') });
       if (path === '/api/chat' && req.method === 'POST') return await chat(req,json,db,user);
       if (path === '/api/login' && req.method === 'POST') {
         const ip = req.socket.remoteAddress;
@@ -103,6 +89,8 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         return json(200,{ok:true});
       }
       if (path === '/api/portal' && req.method === 'GET') return json(200,{customer:asCustomer(user),orders:await customerOrders(db,user.id),subscriptions:await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=?').all(user.id),reports:await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename FROM reports WHERE customer_id=? ORDER BY id DESC').all(user.id)});
+      if (orderFilesPath.test(path) && req.method === 'POST') return await uploadOrderFiles(req,json,db,user,path);
+      if (req.method === 'GET' && await sendOrderFile(res,json,db,path,user.id)) return;
       const match = /^\/api\/reports\/(\d+)\/download$/.exec(path);
       if (match && req.method === 'GET') {
         const report = await db.prepare("SELECT * FROM reports WHERE id=? AND customer_id=? AND status='Ready' AND content IS NOT NULL").get(Number(match[1]),user.id);
