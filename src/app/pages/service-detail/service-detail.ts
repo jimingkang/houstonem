@@ -44,11 +44,11 @@ import { NotFoundPage } from '../not-found/not-found';
             <app-sem-frame [image]="s.image" [priority]="true" sizes="(min-width: 1024px) 60vw, 100vw" />
           </div>
           @if (pricing(); as price) {
-            <aside class="quote-card" aria-label="Inquiry about my project">
+            <aside class="quote-card" aria-label="Service request">
               <span class="eyebrow">{{ price.category }}</span>
-              <h2>Inquiry about my project</h2>
+              <h2>Service request</h2>
               @if (price.startingUsd !== null) {
-                <p class="muted">Pricing depends on your materials and scope, so we quote every project by email. Send the details and the lab will reply with a quote.</p>
+                <p class="muted">Pricing depends on your materials and scope. Send your service request and the lab will confirm the price in your Client Portal.</p>
                 @if (price.unit === 'sample') {
                   <label class="quantity">Number of specimens
                     <input type="number" min="1" [max]="maxSamples" step="1" [value]="samples()" (input)="samples.set($event.target.value)">
@@ -65,7 +65,7 @@ import { NotFoundPage } from '../not-found/not-found';
                 <a routerLink="/portal" [queryParams]="{ orderService: s.slug, samples: quantity(), register: 1 }" class="text-link">New client? Register ↗</a>
               } @else if (price.unit === 'project' || price.startingUsd === null || validSamples()) {
                 @if (price.startingUsd !== null) {
-                  <a [routerLink]="['/services', s.slug, 'order']" [queryParams]="{ samples: quantity() }" class="btn btn-primary">Send a quote request ↗</a>
+                  <a [routerLink]="['/services', s.slug, 'order']" [queryParams]="{ samples: quantity() }" class="btn btn-primary">Send my service request ↗</a>
                 }
                 <a [href]="quoteMailto(s.title)" class="text-link">Email us instead ↗</a>
               }
