@@ -105,7 +105,7 @@ type CustomerProfile = {
           } @else {
             @for (order of orders(); track order.id) {
               <details class="order">
-                <summary><span><strong>{{ order.customer_name }}</strong><small>{{ order.id }}</small></span><span>{{ order.status }}<small>{{ order.created_at.slice(0, 10) }} · {{ money(order.subtotal_cents / 100) }} USD estimated</small></span></summary>
+                <summary><span><strong>{{ order.customer_name }}</strong><small>{{ order.items.length ? 'Service request' : 'Project inquiry' }} · {{ order.id }}</small></span><span>{{ order.status }}<small>{{ order.created_at.slice(0, 10) }} · {{ money(order.subtotal_cents / 100) }} USD estimated</small></span></summary>
                 <div class="details">
                   <dl><div><dt>Customer ID</dt><dd>#{{ order.customer_id }}</dd></div><div><dt>Order contact</dt><dd>{{ order.shipping_name }} · <a [href]="'mailto:' + order.shipping_email">{{ order.shipping_email }}</a></dd></div>
                   @if (order.shipping_address) { <div><dt>Shipping address</dt><dd>{{ order.shipping_address }}</dd></div> }
