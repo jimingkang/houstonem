@@ -75,23 +75,11 @@ export async function updateOrderStatus(db,id,next) {
   });
 }
 
-// Project inquiries are not orders: the lab discusses the project and price first, then turns the
-// inquiry into an order that carries the inquiry details and the agreed service.
+// Project inquiries are managed on their own and never become orders; services are ordered separately.
 export const INQUIRY_COLUMNS = 'id,status,contact_name,contact_email,company,phone,contact_method,project,order_id,created_at';
 export function customerInquiries(db, customerId, inquiryId = null) {
   const select = `SELECT ${INQUIRY_COLUMNS} FROM inquiries WHERE customer_id=?`;
   return inquiryId === null ? db.prepare(select + ' ORDER BY created_at DESC').all(customerId) : db.prepare(select + ' AND id=?').all(customerId, inquiryId);
-}
-
-/** The inquiry, written out as the notes of the order made from it. */
-export function inquiryNotes(inquiry) {
-  const header = [
-    `From project inquiry ${inquiry.id} (${String(inquiry.created_at).slice(0, 10)})`,
-    inquiry.company && `Company: ${inquiry.company}`,
-    inquiry.contact_method && `Preferred contact method: ${inquiry.contact_method === 'phone' ? 'Phone' : 'Email'}`,
-    inquiry.phone && `Phone: ${inquiry.phone}`,
-  ].filter(Boolean);
-  return `${header.join('\n')}\n\n${inquiry.project}`;
 }
 
 /**

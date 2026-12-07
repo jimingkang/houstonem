@@ -1,11 +1,9 @@
 import { updateOrderStatus } from './orders.mjs';
-import { orderFromInquiry } from './inquiries.mjs';
 
 export const reportUploadPath = /^\/api\/admin\/customers\/(\d+)\/reports$/;
 const subscriptionPath = /^\/api\/admin\/customers\/(\d+)\/subscriptions$/;
 const orderStatusPath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/status$/;
 const orderPricePath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/price$/;
-const inquiryOrderPath = /^\/api\/admin\/inquiries\/([a-zA-Z0-9_-]{1,100})\/order$/;
 const inquiryStatusPath = /^\/api\/admin\/inquiries\/([a-zA-Z0-9_-]{1,100})\/status$/;
 const MAX_PDF = 25 * 1024 * 1024;
 
@@ -48,7 +46,6 @@ export async function mutateAdmin(req, json, db, path) {
   const subscription = subscriptionPath.exec(path);
   const order = orderStatusPath.exec(path);
   const priceFor = orderPricePath.exec(path);
-  const fromInquiry = inquiryOrderPath.exec(path);
   const inquiryStatus = inquiryStatusPath.exec(path);
 
   try {
@@ -85,19 +82,11 @@ export async function mutateAdmin(req, json, db, path) {
       return json(201, { id: Number(id) });
     }
 
-    // Once the lab and client agree a service and price, the inquiry becomes a confirmed order
-    // that carries the inquiry details as its notes.
-    if (fromInquiry) {
-      const body = await readJson(req);
-      const result = await orderFromInquiry(db, fromInquiry[1], body ?? {});
-      return result.orderId ? json(201, { orderId: result.orderId }) : json(result.status, { error: result.error });
-    }
-
     if (inquiryStatus) {
       const body = await readJson(req);
       if (!['Open', 'Closed'].includes(body?.status)) return json(400, { error: 'Choose Open or Closed.' });
-      const result = await db.prepare("UPDATE inquiries SET status=? WHERE id=? AND status IN ('Open','Closed')").run(body.status, inquiryStatus[1]);
-      if (!Number(result?.changes ?? 0)) return json(409, { error: 'This inquiry cannot change status.' });
+      const result = await db.prepare("UPDATE inquiries SET status=? WHERE id=?").run(body.status, inquiryStatus[1]);
+      if (!Number(result?.changes ?? 0)) return json(404, { error: 'Inquiry not found.' });
       return json(200, { status: body.status });
     }
 

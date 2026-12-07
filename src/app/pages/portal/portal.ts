@@ -1,10 +1,10 @@
 import { Component, signal, OnInit, inject } from '@angular/core';
-import { FormsModule, NgForm } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SERVICES } from '../../data/site.data';
 import { QuoteForm } from '../../shared/quote-form';
 import { QuoteDialog } from '../../shared/quote-dialog';
-import { MAX_QUOTE_SAMPLES, quoteSampleCount, SERVICE_PRICING } from '../../data/service-pricing';
+import { quoteSampleCount, SERVICE_PRICING } from '../../data/service-pricing';
 interface OrderFile { id: number; filename: string; size: number; uploaded_by: 'customer' | 'lab'; created_at: string }
 const MAX_FILE_MB = 20;
 interface PortalData {
@@ -37,20 +37,12 @@ interface PortalData {
         <div class="stats"><div><span>Services</span><strong>{{serviceCount()}}</strong></div><div><span>Available reports</span><strong>{{readyReports()}}</strong></div><div><span>Laboratory support</span><a href="mailto:LAB@houstonem.com">Contact your expert ↗</a></div></div>
         <div class="workspace">
         <section class="reports"><div class="reports-head"><div><span class="eyebrow">DOCUMENT LIBRARY</span><h2>Analysis reports</h2></div><label class="search"><span class="sr-only">Search reports</span><input type="search" placeholder="Search title, project or analysis…" [(ngModel)]="query"></label></div><div class="table-scroll"><table><thead><tr><th>Report / project</th><th>Analysis</th><th>Date</th><th>Status</th><th><span class="sr-only">Download</span></th></tr></thead><tbody>@for(report of filteredReports(); track report.id){<tr><td><strong>{{report.title}}</strong><small>{{report.sample_id}}</small></td><td>{{report.analysis}}</td><td>{{report.issued_at || '—'}}</td><td><span class="status" [class.pending]="report.status!=='Ready'">{{report.status}}</span></td><td>@if(report.status==='Ready' && report.filename){<button class="download" [disabled]="downloading()===report.id" (click)="download(report.id, report.filename)">{{downloading()===report.id ? 'Downloading…' : 'PDF ↓'}}</button>} @else {<span>—</span>}</td></tr>} @empty {<tr><td colspan="5" class="empty">{{query ? 'No reports match your search.' : 'Your reports will appear here when your laboratory publishes them.'}}</td></tr>}</tbody></table></div></section></div>
-        <section class="orders"><div class="reports-head"><div><span class="eyebrow">LABORATORY SERVICES</span><h2>My inquiries &amp; services</h2></div><div class="order-actions"><button type="button" class="btn btn-primary" (click)="inquiry.open()">Inquiry about my project ↗</button><a class="btn btn-outline" routerLink="/services">Choose a service ↗</a></div></div><p class="order-note">Send an inquiry about your project, or add a service yourself from the catalog. The lab discusses each inquiry with you; once the service and price are agreed, it appears here as a service with its price.</p>
-        @for(inquiry of separateInquiries(); track inquiry.id){<article class="order"><div><span class="badges"><span class="kind inquiry">Project inquiry</span><span class="status pending">{{ inquiry.status === 'Open' ? 'Under discussion' : 'Closed' }}</span></span><small>{{inquiry.created_at.slice(0,10)}}</small></div><code>{{inquiry.id}}</code>
+        <section class="orders"><div class="reports-head"><div><span class="eyebrow">LABORATORY SERVICES</span><h2>My inquiries &amp; services</h2></div><div class="order-actions"><button type="button" class="btn btn-primary" (click)="inquiry.open()">Inquiry about my project ↗</button><a class="btn btn-outline" routerLink="/services">Choose a service ↗</a></div></div><p class="order-note">Send an inquiry about your project and the lab will get in touch to discuss it. To order a service, choose it from the catalog; the lab confirms its price here.</p>
+        @for(inquiry of portal.inquiries ?? []; track inquiry.id){<article class="order"><div><span class="badges"><span class="kind inquiry">Project inquiry</span><span class="status pending">{{ inquiry.status === 'Open' ? 'Under discussion' : 'Closed' }}</span></span><small>{{inquiry.created_at.slice(0,10)}}</small></div><code>{{inquiry.id}}</code>
           <p class="notes inquiry-text">{{ inquiry.project }}</p>
-          @if(inquiry.status === 'Open'){
-            <p class="inquiry-note">The lab will {{ inquiry.contact_method === 'phone' ? 'call' : 'email' }} you to discuss the analysis and price. If you already know the service you need, choose it here.</p>
-            <form class="choose-service" #pick="ngForm" (ngSubmit)="chooseService(inquiry.id, pick)">
-              <label>Service<select name="service" ngModel required><option value="" disabled selected>Choose a service</option>@for(entry of quotable; track entry.slug){<option [value]="entry.slug">{{ entry.title }}</option>}</select></label>
-              <label class="qty">Quantity<input name="quantity" type="number" min="1" [max]="maxSamples" step="1" [ngModel]="1" required></label>
-              <button type="submit" class="btn btn-outline" [disabled]="pick.invalid || choosing() === inquiry.id">{{ choosing() === inquiry.id ? 'Adding…' : 'Add this service' }} ↗</button>
-            </form>
-            @if(chooseError() && chooseErrorFor === inquiry.id){<p class="error" role="alert">{{ chooseError() }}</p>}
-          }
+          @if(inquiry.status === 'Open'){<p class="inquiry-note">The lab will {{ inquiry.contact_method === 'phone' ? 'call' : 'email' }} you to discuss your project.</p>}
         </article>}
-        @for(order of portal.orders;track order.id){<article class="order"><div><span class="badges"><span class="kind" [class.inquiry]="!order.items.length">{{ order.items.length ? 'Service' : 'Project inquiry' }}</span><span class="status pending">{{order.status}}</span></span><small>{{order.created_at.slice(0,10)}}</small></div><code>{{order.id}}</code>@if(inquiryFor(order.id); as from){<div class="from-inquiry"><span class="kind inquiry">Your project inquiry</span> <code>{{ from.id }}</code><p class="notes inquiry-text">{{ from.project }}</p></div>}@if(order.items.length){<ul>@for(item of order.items;track $index){<li><span>{{item.name}} × {{item.quantity}} @if(item.unit){<small>{{ item.unit === 'sample' ? 'specimen' : item.unit }}{{ item.quantity === 1 ? '' : 's' }}</small>} @if(item.demo){<small>Demo item</small>}</span></li>}</ul>} @else {<p class="inquiry-note">Your project inquiry: the lab will recommend the analysis.</p>}<div class="order-total"><span>Price</span><strong>{{ order.quoted_total != null ? '$' + order.quoted_total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USD' : 'To be confirmed by the lab' }}</strong></div>
+        @for(order of portal.orders;track order.id){<article class="order"><div><span class="badges"><span class="kind" [class.inquiry]="!order.items.length">{{ order.items.length ? 'Service' : 'Project inquiry' }}</span><span class="status pending">{{order.status}}</span></span><small>{{order.created_at.slice(0,10)}}</small></div><code>{{order.id}}</code>@if(order.items.length){<ul>@for(item of order.items;track $index){<li><span>{{item.name}} × {{item.quantity}} @if(item.unit){<small>{{ item.unit === 'sample' ? 'specimen' : item.unit }}{{ item.quantity === 1 ? '' : 's' }}</small>} @if(item.demo){<small>Demo item</small>}</span></li>}</ul>} @else {<p class="inquiry-note">Your project inquiry: the lab will recommend the analysis.</p>}<div class="order-total"><span>Price</span><strong>{{ order.quoted_total != null ? '$' + order.quoted_total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USD' : 'To be confirmed by the lab' }}</strong></div>
           <button type="button" class="toggle" [attr.aria-expanded]="openOrder() === order.id" (click)="openOrder.set(openOrder() === order.id ? null : order.id)">{{ openOrder() === order.id ? 'Hide details' : 'Details & files' }} ({{ order.files.length }} {{ order.files.length === 1 ? 'file' : 'files' }})</button>
           @if(openOrder() === order.id){
             <div class="order-detail">
@@ -117,27 +109,8 @@ export class PortalPage implements OnInit {
     const body=new FormData();for(const file of files)body.append('files',file);this.uploading.set(orderId);
     try{const res=await fetch(`/api/orders/${encodeURIComponent(orderId)}/files`,{method:'POST',body});if(res.status===401){this.data.set(null);this.error.set('Your session expired. Please sign in again.');return;}const result=await res.json().catch(()=>({}));if(!res.ok){this.uploadError.set(result.error||'Unable to upload the files.');return;}await this.load();}
     catch{this.uploadError.set('Unable to upload the files. Please try again.');}finally{this.uploading.set(null);picker.value='';}}
-  protected readonly quotable = SERVICES.filter(entry => SERVICE_PRICING[entry.slug]?.startingUsd != null);
-  protected readonly maxSamples = MAX_QUOTE_SAMPLES;
-  protected readonly choosing = signal<string | null>(null);
-  protected readonly chooseError = signal('');
-  protected chooseErrorFor = '';
-  /** Inquiries that have not become a service are listed on their own; the rest sit on top of their service. */
-  /** Only real services count: an inquiry (even one saved as an order before inquiries had their own place) does not. */
+  /** Only services count; inquiries are managed on their own. */
   protected serviceCount() { return (this.data()?.orders ?? []).filter(order => order.items.length).length; }
-  protected separateInquiries() { return (this.data()?.inquiries ?? []).filter(inquiry => !inquiry.order_id); }
-  protected inquiryFor(orderId: string) { return this.data()?.inquiries?.find(inquiry => inquiry.order_id === orderId); }
-  protected async chooseService(inquiryId: string, form: NgForm) {
-    if (form.invalid || this.choosing()) return;
-    this.choosing.set(inquiryId); this.chooseError.set(''); this.chooseErrorFor = inquiryId;
-    try {
-      const res = await fetch(`/api/inquiries/${encodeURIComponent(inquiryId)}/service`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ service: form.value.service, quantity: Number(form.value.quantity) }) });
-      const result = await res.json().catch(() => ({}));
-      if (!res.ok) { this.chooseError.set(result.error || 'Unable to add the service.'); return; }
-      await this.load();
-    } catch { this.chooseError.set('Unable to add the service. Please try again.'); }
-    finally { this.choosing.set(null); }
-  }
   protected readyReports(){return this.data()?.reports.filter(r=>r.status==='Ready'&&r.filename).length || 0;}
   protected filteredReports(){const query=this.query.trim().toLowerCase();return this.data()?.reports.filter(r=>`${r.title} ${r.sample_id} ${r.analysis}`.toLowerCase().includes(query)) || [];}
   protected async download(id:number,filename:string){this.downloading.set(id);this.error.set('');try{const res=await fetch(`/api/reports/${id}/download`);if(res.status===401){this.data.set(null);this.error.set('Your session expired. Please sign in again.');return;}if(!res.ok)throw Error();const url=URL.createObjectURL(await res.blob());const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{this.error.set('Unable to download this report. Please try again or contact the lab.');}finally{this.downloading.set(null);}}

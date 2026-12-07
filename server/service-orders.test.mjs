@@ -200,7 +200,7 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
   }
 });
 
-test('project inquiries are kept apart from orders until the lab turns one into an order', async () => {
+test('project inquiries are managed apart from orders and never become one', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hem-inquiries-'));
   const db = openDatabase(dir);
   const server = createPortalServer(db);
@@ -244,37 +244,13 @@ test('project inquiries are kept apart from orders until the lab turns one into 
     const listed = await (await fetch(base + '/api/admin/inquiries', { headers: { Cookie: staffCookie } })).json();
     assert.equal(listed.total, 3);
 
-    // The agreed service and price turn the inquiry into a confirmed order holding the inquiry details.
-    for (const invalid of [{ service: 'unknown' }, { quantity: 0 }, { totalUsd: -1 }, { totalUsd: '5' }]) {
-      assert.equal((await adminPost(`inquiries/${clientInquiry.id}/order`, { service: 'eds', quantity: 2, totalUsd: 900, ...invalid })).status, 400, JSON.stringify(invalid));
-    }
-    const converted = await adminPost(`inquiries/${clientInquiry.id}/order`, { service: 'eds', quantity: 2, totalUsd: 900 });
-    assert.equal(converted.status, 201);
-    const { orderId } = await converted.json();
-    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/order`, { service: 'eds', quantity: 2, totalUsd: 900 })).status, 409, 'an inquiry becomes one order');
-    const after = await portal();
-    const order = after.orders.find(entry => entry.id === orderId);
-    assert.equal(order.status, 'Confirmed - awaiting payment');
-    assert.equal(order.quoted_total, 900);
-    assert.equal(order.items[0].name, 'Micro Chemical Analysis (EDS)');
-    assert.equal(order.items[0].quantity, 2);
-    assert.match(order.notes, new RegExp(`^From project inquiry ${clientInquiry.id} .*\\nCompany: Lab X\\nPreferred contact method: Email\\n\\nSample: metal tube`));
-    assert.deepEqual({ status: after.inquiries[0].status, order_id: after.inquiries[0].order_id }, { status: 'Ordered', order_id: orderId });
-    assert.equal((await adminPost(`inquiries/${sent.id}/status`, { status: 'Closed' })).status, 200);
-    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/status`, { status: 'Open' })).status, 409, 'an ordered inquiry stays ordered');
-
-    // A client can choose a service for their own open inquiry; the lab then confirms the price.
-    const another = (await (await clientPost({ ...inquiry(), firstName: 'Grace', lastName: 'Hopper', contactMethod: 'email', phone: '', notes: 'Sample: polymer film, identify it' })).json()).inquiry;
-    const choose = (id, body, extra = cookie) => fetch(base + `/api/inquiries/${id}/service`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: extra }, body: JSON.stringify(body) });
-    assert.equal((await choose(sent.id, { service: 'micro-ftir', quantity: 1 })).status, 404, 'only your own inquiries');
-    assert.equal((await choose(another.id, { service: 'gold-sputtering', quantity: 1 })).status, 400);
-    const chosen = await choose(another.id, { service: 'micro-ftir', quantity: 1 });
-    assert.equal(chosen.status, 201);
-    const chosenOrder = (await chosen.json()).order;
-    assert.equal(chosenOrder.status, 'Awaiting lab confirmation');
-    assert.match(chosenOrder.notes, /Sample: polymer film, identify it$/);
-    assert.equal((await portal()).inquiries.find(entry => entry.id === another.id).order_id, chosenOrder.id);
-    assert.equal((await choose(another.id, { service: 'micro-ftir', quantity: 1 })).status, 409);
+    // Inquiries are managed on their own: the lab can close and reopen them, and they never become orders.
+    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/order`, { service: 'eds', quantity: 1, totalUsd: 900 })).status, 405);
+    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/status`, { status: 'Closed' })).status, 200);
+    assert.equal((await portal()).inquiries.find(entry => entry.id === clientInquiry.id).status, 'Closed');
+    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/status`, { status: 'Open' })).status, 200);
+    assert.equal((await adminPost('inquiries/INQ-missing/status', { status: 'Closed' })).status, 404);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM orders').get().n, 0);
 
     // A service request is an order from the start; its one client-facing price is set before confirmation.
     const request = await clientPost({ requestId: randomUUID(), service: 'eds', quantity: 1, email: 'client@example.com', contactMethod: 'email', notes: 'EDS on a weld cross-section' });

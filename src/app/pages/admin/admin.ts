@@ -2,8 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { formatUsd, MAX_QUOTE_SAMPLES, SERVICE_PRICING } from '../../data/service-pricing';
-import { SERVICES } from '../../data/site.data';
+import { formatUsd } from '../../data/service-pricing';
 
 type Customer = { id: number; name: string; email: string; company: string; isAdmin: boolean; portalAccount: boolean; order_count: number };
 type Order = {
@@ -108,17 +107,10 @@ type CustomerProfile = {
                   <dl><div><dt>Contact</dt><dd>{{ inquiry.contact_name }} · <a [href]="'mailto:' + inquiry.contact_email">{{ inquiry.contact_email }}</a>@if (inquiry.company) { · {{ inquiry.company }} }</dd></div>
                   <div><dt>Preferred contact</dt><dd><strong>{{ inquiry.contact_method === 'phone' ? 'Phone' : inquiry.contact_method === 'email' ? 'Email' : 'Not stated' }}</strong>@if (inquiry.phone) { · <a [href]="'tel:' + inquiry.phone">{{ inquiry.phone }}</a> }</dd></div>
                   <div><dt>Project</dt><dd class="notes">{{ inquiry.project }}</dd></div>
-                  @if (inquiry.order_id) { <div><dt>Order</dt><dd>{{ inquiry.order_id }}</dd></div> }</dl>
+                  </dl>
                   @if (inquiry.status === 'Open') {
-                    <form class="status-form" #convert="ngForm" (ngSubmit)="createOrder(inquiry.id, convert)">
-                      <h2>Add the agreed service as an order</h2>
-                      <label>Service<select name="service" ngModel required>@for (service of services; track service.slug) { <option [value]="service.slug">{{ service.title }}</option> }</select></label>
-                      <label>Quantity<input name="quantity" type="number" min="1" [max]="maxSamples" step="1" [ngModel]="1" required></label>
-                      <label>Agreed price (USD)<input name="totalUsd" type="number" min="0" max="1000000" step="0.01" ngModel required></label>
-                      <button type="submit" class="btn btn-primary" [disabled]="convert.invalid || saving()">Create order</button>
-                    </form>
-                    <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="setInquiryStatus(inquiry.id, 'Closed')">Close without an order</button>
-                  } @else if (inquiry.status === 'Closed') {
+                    <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="setInquiryStatus(inquiry.id, 'Closed')">Close inquiry</button>
+                  } @else {
                     <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="setInquiryStatus(inquiry.id, 'Open')">Reopen</button>
                   }
                 </div>
@@ -198,8 +190,6 @@ export class AdminPage implements OnInit {
   protected readonly customers = signal<Customer[]>([]);
   protected readonly orders = signal<Order[]>([]);
   protected readonly inquiries = signal<Inquiry[]>([]);
-  protected readonly services = SERVICES.filter(service => SERVICE_PRICING[service.slug]);
-  protected readonly maxSamples = MAX_QUOTE_SAMPLES;
   protected readonly customerFilter = signal<Customer | null>(null);
   protected readonly total = signal(0);
   protected readonly page = signal(1);
@@ -284,12 +274,6 @@ export class AdminPage implements OnInit {
     const totalUsd = Number(value);
     if (value === '' || !Number.isFinite(totalUsd) || totalUsd < 0) return;
     await this.save('orders/' + encodeURIComponent(orderId) + '/price', { totalUsd }, 'Price saved. The client sees it once you confirm the order.');
-  }
-
-  protected async createOrder(inquiryId: string, form: NgForm) {
-    if (form.invalid) return;
-    const { service, quantity, totalUsd } = form.value;
-    await this.save('inquiries/' + encodeURIComponent(inquiryId) + '/order', { service, quantity: Number(quantity), totalUsd: Number(totalUsd) }, 'Order created. The client sees it with the agreed price.');
   }
 
   protected async setInquiryStatus(inquiryId: string, status: 'Open' | 'Closed') {
