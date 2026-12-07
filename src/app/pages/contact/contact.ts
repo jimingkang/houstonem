@@ -12,7 +12,7 @@ import { QuoteForm } from '../../shared/quote-form';
   template: `
     <app-page-header
       eyebrow="Contact"
-      title="Send us your project. Get answers."
+      title="Free 20 minutes consultation with a PhD expert about your project? Or send us an inquiry!"
       crumb="Contact"
       lead="Call today for a free consultation about your unique materials project. Turnaround is 1–5 days in most cases."
     />
