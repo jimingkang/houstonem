@@ -13,6 +13,7 @@ import { createChatHandler } from './chat.mjs';
 import { customerInquiries, customerOrders, migrateInquiryOrders } from './orders.mjs';
 import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
+import { inquiryServicePath, orderFromInquiry } from './inquiries.mjs';
 import { orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
 import { createStaticHandler } from './static.mjs';
@@ -23,6 +24,12 @@ function asCustomer(user) {
   const inquiry = INQUIRY_EMAIL.test(user.email ?? '');
   return { ...user, email: inquiry ? '' : user.email, portalAccount: !inquiry, isAdmin: !inquiry && Boolean(user.isAdmin) };
 }
+async function readText(req, limit) {
+  let raw = '';
+  for await (const chunk of req) { raw += chunk; if (Buffer.byteLength(raw) > limit) throw new Error('Too large'); }
+  return raw;
+}
+
 export function createPortalServer(db = openDatabase(), options = {}) {
   const chat = createChatHandler(options.chat);
   const site = options.staticDir ? createStaticHandler(options.staticDir) : null;
@@ -90,6 +97,12 @@ export function createPortalServer(db = openDatabase(), options = {}) {
       }
       if (path === '/api/portal' && req.method === 'GET') return json(200,{customer:asCustomer(user),orders:await customerOrders(db,user.id),inquiries:await customerInquiries(db,user.id),subscriptions:await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=?').all(user.id),reports:await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename FROM reports WHERE customer_id=? ORDER BY id DESC').all(user.id)});
       if (orderFilesPath.test(path) && req.method === 'POST') return await uploadOrderFiles(req,json,db,user,path);
+      const inquiryService = inquiryServicePath.exec(path);
+      if (inquiryService && req.method === 'POST') {
+        let body; try { body = JSON.parse(await readText(req, 4096)); } catch { return json(400,{error:'Invalid request.'}); }
+        const result = await orderFromInquiry(db, inquiryService[1], { service: body?.service, quantity: body?.quantity }, { customerId: user.id });
+        return result.orderId ? json(201,{order:(await customerOrders(db,user.id,result.orderId))[0]}) : json(result.status,{error:result.error});
+      }
       if (req.method === 'GET' && await sendOrderFile(res,json,db,path,user.id)) return;
       const match = /^\/api\/reports\/(\d+)\/download$/.exec(path);
       if (match && req.method === 'GET') {

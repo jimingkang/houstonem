@@ -1,8 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { inquiryNotes, updateOrderStatus } from './orders.mjs';
-import { transaction } from './transactions.mjs';
-import { SERVICES } from '../src/app/data/site.data.ts';
-import { MAX_QUOTE_SAMPLES, SERVICE_PRICING } from '../src/app/data/service-pricing.ts';
+import { updateOrderStatus } from './orders.mjs';
+import { orderFromInquiry } from './inquiries.mjs';
 
 export const reportUploadPath = /^\/api\/admin\/customers\/(\d+)\/reports$/;
 const subscriptionPath = /^\/api\/admin\/customers\/(\d+)\/subscriptions$/;
@@ -92,31 +89,8 @@ export async function mutateAdmin(req, json, db, path) {
     // that carries the inquiry details as its notes.
     if (fromInquiry) {
       const body = await readJson(req);
-      const service = SERVICES.find(entry => entry.slug === body?.service);
-      const pricing = service && SERVICE_PRICING[service.slug];
-      if (!pricing) return json(400, { error: 'Choose a laboratory service.' });
-      const quantity = body.quantity;
-      const max = pricing.unit === 'sample' ? MAX_QUOTE_SAMPLES : 1;
-      if (!Number.isInteger(quantity) || quantity < 1 || quantity > max) return json(400, { error: `Enter a quantity from 1 to ${max}.` });
-      const cents = Math.round(Number(body.totalUsd) * 100);
-      if (typeof body.totalUsd !== 'number' || !Number.isSafeInteger(cents) || cents < 0 || cents > 100_000_000) return json(400, { error: 'Enter the agreed price between $0 and $1,000,000.' });
-      const result = await transaction(db, async tx => {
-        const lock = tx.dialect === 'postgres' ? ' FOR UPDATE' : '';
-        const inquiry = await tx.prepare('SELECT * FROM inquiries WHERE id=?' + lock).get(fromInquiry[1]);
-        if (!inquiry) return { status: 404 };
-        if (inquiry.status !== 'Open') return { status: 409 };
-        const id = 'HEM-' + randomUUID();
-        await tx.prepare(`INSERT INTO orders(id,customer_id,request_id,request_hash,status,subtotal_cents,shipping_name,shipping_email,shipping_address,notes,created_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?)`).run(id, inquiry.customer_id, 'inquiry-' + inquiry.id, 'inquiry', 'Confirmed - awaiting payment', cents,
-          inquiry.contact_name, inquiry.contact_email, '', inquiryNotes(inquiry), new Date().toISOString());
-        await tx.prepare('INSERT INTO service_order_items(order_id,service_slug,name,quantity,unit,price_cents) VALUES(?,?,?,?,?,?)')
-          .run(id, service.slug, service.title, quantity, pricing.unit, Math.round(cents / quantity));
-        await tx.prepare("UPDATE inquiries SET status='Ordered',order_id=? WHERE id=?").run(id, inquiry.id);
-        return { status: 201, id };
-      });
-      if (result.status === 404) return json(404, { error: 'Inquiry not found.' });
-      if (result.status === 409) return json(409, { error: 'This inquiry is no longer open.' });
-      return json(201, { orderId: result.id });
+      const result = await orderFromInquiry(db, fromInquiry[1], body ?? {});
+      return result.orderId ? json(201, { orderId: result.orderId }) : json(result.status, { error: result.error });
     }
 
     if (inquiryStatus) {

@@ -263,6 +263,19 @@ test('project inquiries are kept apart from orders until the lab turns one into 
     assert.equal((await adminPost(`inquiries/${sent.id}/status`, { status: 'Closed' })).status, 200);
     assert.equal((await adminPost(`inquiries/${clientInquiry.id}/status`, { status: 'Open' })).status, 409, 'an ordered inquiry stays ordered');
 
+    // A client can choose a service for their own open inquiry; the lab then confirms the price.
+    const another = (await (await clientPost({ ...inquiry(), firstName: 'Grace', lastName: 'Hopper', contactMethod: 'email', phone: '', notes: 'Sample: polymer film, identify it' })).json()).inquiry;
+    const choose = (id, body, extra = cookie) => fetch(base + `/api/inquiries/${id}/service`, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: extra }, body: JSON.stringify(body) });
+    assert.equal((await choose(sent.id, { service: 'micro-ftir', quantity: 1 })).status, 404, 'only your own inquiries');
+    assert.equal((await choose(another.id, { service: 'gold-sputtering', quantity: 1 })).status, 400);
+    const chosen = await choose(another.id, { service: 'micro-ftir', quantity: 1 });
+    assert.equal(chosen.status, 201);
+    const chosenOrder = (await chosen.json()).order;
+    assert.equal(chosenOrder.status, 'Awaiting lab confirmation');
+    assert.match(chosenOrder.notes, /Sample: polymer film, identify it$/);
+    assert.equal((await portal()).inquiries.find(entry => entry.id === another.id).order_id, chosenOrder.id);
+    assert.equal((await choose(another.id, { service: 'micro-ftir', quantity: 1 })).status, 409);
+
     // A service request is an order from the start; its one client-facing price is set before confirmation.
     const request = await clientPost({ requestId: randomUUID(), service: 'eds', quantity: 1, email: 'client@example.com', contactMethod: 'email', notes: 'EDS on a weld cross-section' });
     assert.equal(request.status, 201);
