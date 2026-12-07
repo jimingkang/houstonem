@@ -431,5 +431,6 @@ export const NAV = [
   { label: 'Micro FT-IR', link: '/micro-ftir' },
   { label: 'Services', link: '/services' },
   { label: 'Industries', link: '/industries' },
+  { label: 'Feedback', link: '/feedback' },
   { label: 'Contact', link: '/contact' },
 ] as const;
