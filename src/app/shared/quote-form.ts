@@ -38,7 +38,7 @@ export type ContactMethod = 'email' | 'phone';
         }
         @if (signedIn()) {
           <p>The lab will review your project and {{ contactMethod() === 'phone' ? 'call you' : 'email you' }} with a quote. Once it's confirmed, sign in to the Client Portal to order the service.</p>
-          <a class="btn btn-primary" routerLink="/portal" (click)="done.emit()">View my quotes ↗</a>
+          <a class="btn btn-primary" routerLink="/portal" (click)="done.emit()">View my inquiries ↗</a>
         } @else {
           <p>The lab will review your project and {{ contactMethod() === 'phone' ? 'call you at ' + phone().trim() : 'email you at ' + email() }}. To order a service after that, you'll need a Client Portal account: tick "Create a Client Portal account" on your next inquiry, or ask the lab to set one up for you.</p>
         }
