@@ -1,4 +1,5 @@
 import { mutateAdmin } from './admin-actions.mjs';
+import { isDbEditorPath, serveDbEditor } from './db-editor.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
 import { sendOrderFile } from './order-files.mjs';
 import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, setFeedbackPublished } from './feedback.mjs';
@@ -8,6 +9,7 @@ const PAGE_SIZE = 25;
 export async function serveAdmin(req, res, json, db, user, url, asCustomer) {
   if (!user) return json(401, { error: 'Sign in to access administration.' });
   if (!user.isAdmin) return json(403, { error: 'Administrator access is required.' });
+  if (isDbEditorPath(url.pathname)) return serveDbEditor(req, json, db, user, url);
   const removeFeedback = req.method === 'POST' && feedbackDeletePath.exec(url.pathname);
   if (removeFeedback) return deleteFeedback(json, db, removeFeedback[1]);
   const publishFeedback = req.method === 'POST' && feedbackPublishPath.exec(url.pathname);
