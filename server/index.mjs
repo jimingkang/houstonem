@@ -132,6 +132,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (postgres && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
     if (!postgres && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
     if (!postgres && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
+    console.log(postgres ? `Database: PostgreSQL, schema "${schema}" (tables created if missing)` : 'Database: SQLite (DATABASE_URL not set)');
   } catch (error) {
     console.error('Database initialization failed:', error.code || error.name);
     await db?.close();

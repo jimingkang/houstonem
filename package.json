@@ -9,6 +9,7 @@
     "start": "NODE_ENV=production node server/index.mjs",
     "build": "ng build",
     "portal:manage": "node server/manage.mjs",
+    "db:init": "node server/db-init.mjs",
     "test:api": "node --test server/*.test.mjs"
   },
   "dependencies": {
