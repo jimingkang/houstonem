@@ -49,6 +49,7 @@ import { BrandMark } from '../shared/brand-mark';
                   routerLinkActive="active"
                   [routerLinkActiveOptions]="{ exact: item.link === '/' }"
                   ariaCurrentWhenActive="page"
+                  [class.nav-strong]="item.link === '/contact'"
                   >{{ item.label }}</a
                 >
               </li>
@@ -241,6 +242,10 @@ import { BrandMark } from '../shared/brand-mark';
       border-bottom: 1px solid var(--line);
       font-weight: 500;
       text-decoration: none;
+    }
+    .nav ul a.nav-strong {
+      font-weight: 700;
+      color: var(--ink);
     }
     .nav ul a.active {
       color: var(--primary);
