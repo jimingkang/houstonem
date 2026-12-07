@@ -40,7 +40,7 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
           <div class="cards">
             @for (service of filtered(); track service.slug) {
               <article class="service-card">
-                <img [src]="service.image.src" [alt]="service.image.alt" loading="lazy" width="400" height="160">
+                <img [src]="service.image.src" [alt]="service.image.alt" [style.object-fit]="service.image.fit ?? null" loading="lazy" width="400" height="160">
                 <div class="card-content">
                   <span class="mono method">{{ service.short }}</span>
                   <h3><a [routerLink]="['/services', service.slug]">{{ service.title }}</a></h3>
@@ -71,7 +71,7 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
     .pricing-note{font-size:.85rem;color:var(--muted);margin:.6rem 0 1.25rem}
     .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr));gap:1rem}
     .service-card{border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;overflow:hidden;border-radius:var(--radius)}
-    .service-card>img{width:100%;height:8rem;object-fit:cover;background:#d9e5e6}.card-content{flex:1;display:flex;flex-direction:column;padding:1rem;gap:.55rem}
+    .service-card>img{width:100%;height:8rem;object-fit:cover;background:#152c2f}.card-content{flex:1;display:flex;flex-direction:column;padding:1rem;gap:.55rem}
     .method{font-size:.7rem;text-transform:uppercase;color:var(--primary)}.card-content h3{font-size:1.2rem;text-wrap:initial}.card-content h3 a{text-decoration:none}.card-content h3 a:hover{text-decoration:underline}.card-content p{font-size:.85rem;color:var(--muted);margin-bottom:.6rem}
     .card-footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px solid var(--line);padding-top:.75rem;margin-top:auto}.price small{display:block;color:var(--muted);font-size:.72rem}.card-footer a{font-size:.8rem;white-space:nowrap}
     .empty{grid-column:1/-1;padding:2rem;background:var(--surface);border:1px solid var(--line)}.empty p{margin:.6rem 0 1rem}

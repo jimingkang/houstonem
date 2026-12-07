@@ -8,11 +8,12 @@ import { Micrograph } from '../data/site.data';
   imports: [NgOptimizedImage],
   template: `
     <figure class="frame" [class.compact]="compact()">
-      <div class="image" [style.aspect-ratio]="ratio()">
+      <div class="image" [style.aspect-ratio]="image().ratio ?? ratio()">
         <img
           [ngSrc]="image().src"
           [alt]="image().alt"
           fill
+          [style.object-fit]="image().fit ?? null"
           [priority]="priority()"
           [sizes]="sizes()"
         />

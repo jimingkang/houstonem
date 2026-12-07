@@ -12,7 +12,7 @@ import { Tile } from '../data/site.data';
         <li>
           <a [routerLink]="tile.link" class="tile">
             <span class="image">
-              <img [ngSrc]="tile.image.src" alt="" fill sizes="(min-width: 1024px) 16vw, 50vw" />
+              <img [ngSrc]="tile.image.src" alt="" fill [style.object-fit]="tile.image.fit ?? null" sizes="(min-width: 1024px) 16vw, 50vw" />
             </span>
             <span class="label">
               <span>{{ tile.label }}</span>
