@@ -9,6 +9,7 @@ import { transaction } from './transactions.mjs';
 import { seedPostgresDemo } from './seed-postgres.mjs';
 import { addCustomer, openDatabase } from './db.mjs';
 import { seedLocalAdministrator, seedTestCustomer } from './seed-test.mjs';
+import { ensureDefaultAdmin } from './default-admin.mjs';
 import { createChatHandler } from './chat.mjs';
 import { customerInquiries, customerOrders, migrateInquiryOrders } from './orders.mjs';
 import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
@@ -128,6 +129,10 @@ export async function startServer() {
     if (external && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
     if (!external && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
     if (!external && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
+    const bootstrap = await ensureDefaultAdmin(db);
+    if (bootstrap === 'created') console.warn('WARNING: created the test administrator admin / admin. Set ADMIN_BOOTSTRAP=0 and remove it before going live.');
+    if (bootstrap === 'promoted') console.warn('WARNING: the account "admin" was made an administrator. Set ADMIN_BOOTSTRAP=0 to stop this.');
+    if (bootstrap === null && process.env.ADMIN_BOOTSTRAP !== '0') console.warn('Note: the test administrator "admin" is enabled. Set ADMIN_BOOTSTRAP=0 to turn it off.');
     const moved = await migrateInquiryOrders(db);
     if (moved) console.log(`Moved ${moved} project inquiries saved as orders to inquiries.`);
     console.log(!external ? 'Database: SQLite (DATABASE_URL and DB_NAME not set)' : kind === 'MySQL' ? 'Database: MySQL (tables created if missing)'

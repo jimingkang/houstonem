@@ -93,6 +93,14 @@ must be URL-encoded: `@` is `%40`, `#` is `%23`, `%` is `%25`).
 Click **Create**, then **Run NPM Install** (it installs only `mysql2` and `pg`), then
 **Restart**.
 
+## Test administrator admin / admin
+
+For testing, the server creates the administrator `admin` with password `admin` on
+startup if it is missing (an existing `admin` account keeps its password and is made an
+administrator). The log then shows a WARNING line. Before real customers use the site,
+add the environment variable `ADMIN_BOOTSTRAP=0`, restart, and delete that account or
+give it a strong password.
+
 ## 6. Check it
 
 Open the site. In File Manager, `houstonem/stderr.log` (or the log path shown by
