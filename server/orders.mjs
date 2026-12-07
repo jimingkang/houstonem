@@ -28,8 +28,16 @@ export async function customerOrders(db, customerId, orderId = null, { internal 
   const orders = orderId === null ? await db.prepare(select + ' ORDER BY created_at DESC').all(customerId) : await db.prepare(select + ' AND id=?').all(customerId, orderId);
   return Promise.all(orders.map(async order => {
     const items = await orderItems(db, order.id);
-    return { ...order, items: internal ? items : items.map(({ price_cents, ...item }) => item), files: await orderFiles(db, order.id) };
+    // Clients see one price: the total the lab confirmed. Until then it stays internal.
+    const quoted = internal ? {} : { quoted_total: PRICED_STATUSES.includes(order.status) ? await orderTotal(db, order.id) : null };
+    return { ...order, ...quoted, items: internal ? items : items.map(({ price_cents, ...item }) => item), files: await orderFiles(db, order.id) };
   }));
+}
+
+const PRICED_STATUSES = ['Confirmed - awaiting payment', 'Paid', 'Fulfilled'];
+async function orderTotal(db, id) {
+  const row = await db.prepare('SELECT subtotal_cents FROM orders WHERE id=?').get(id);
+  return row ? Number(row.subtotal_cents) / 100 : null;
 }
 
 /** Metadata of the files attached to an order (sample photos, drawings, data sheets). */

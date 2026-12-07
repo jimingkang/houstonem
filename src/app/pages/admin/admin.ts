@@ -105,13 +105,13 @@ type CustomerProfile = {
           } @else {
             @for (order of orders(); track order.id) {
               <details class="order">
-                <summary><span><strong>{{ order.customer_name }}</strong><small>{{ order.items.length ? 'Service request' : 'Project inquiry' }} · {{ order.id }}</small></span><span>{{ order.status }}<small>{{ order.created_at.slice(0, 10) }} · {{ money(order.subtotal_cents / 100) }} USD estimated</small></span></summary>
+                <summary><span><strong>{{ order.customer_name }}</strong><small>{{ order.items.length ? 'Service' : 'Project inquiry' }} · {{ order.id }}</small></span><span>{{ order.status }}<small>{{ order.created_at.slice(0, 10) }} · {{ money(order.subtotal_cents / 100) }} USD</small></span></summary>
                 <div class="details">
                   <dl><div><dt>Customer ID</dt><dd>#{{ order.customer_id }}</dd></div><div><dt>Order contact</dt><dd>{{ order.shipping_name }} · <a [href]="'mailto:' + order.shipping_email">{{ order.shipping_email }}</a></dd></div>
                   @if (order.shipping_address) { <div><dt>Shipping address</dt><dd>{{ order.shipping_address }}</dd></div> }
                   @if (contactPreference(order.notes); as contact) { <div><dt>Preferred contact</dt><dd><strong>{{ contact.method }}</strong>@if (contact.method === 'Phone' && contact.phone) { · <a [href]="'tel:' + contact.phone">{{ contact.phone }}</a> } @else if (contact.method === 'Email') { · <a [href]="'mailto:' + order.shipping_email">{{ order.shipping_email }}</a> } @else if (contact.phone) { · Phone {{ contact.phone }} }</dd></div> }
                   @if (order.notes) { <div><dt>Project and order notes</dt><dd class="notes">{{ order.notes }}</dd></div> }</dl>
-                  <h2>Items</h2><ul>@for (item of order.items; track $index) { <li>{{ item.name }} × {{ item.quantity }} @if (item.unit) { ({{ item.unit === 'sample' ? 'specimen' : item.unit }}) } · {{ money(item.price_cents / 100) }} USD each</li> } @empty { <li>General project inquiry: no service chosen yet.</li> }</ul>
+                  <h2>Items</h2><ul>@for (item of order.items; track $index) { <li>{{ item.name }} × {{ item.quantity }} @if (item.unit) { ({{ item.unit === 'sample' ? 'specimen' : item.unit }}) }</li> } @empty { <li>General project inquiry: no service chosen yet.</li> }</ul>
                   <h2>Client files</h2>@if (order.files?.length) { <ul>@for (file of order.files; track file.id) { <li><a [href]="'/api/admin/orders/' + order.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB · {{ file.uploaded_by === 'lab' ? 'lab' : 'client' }} · {{ file.created_at.slice(0, 10) }}</li> }</ul> } @else { <p>No files uploaded.</p> }
                   <ng-container [ngTemplateOutlet]="orderStatus" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container>
                 </div>
@@ -124,6 +124,12 @@ type CustomerProfile = {
         }
       }
       <ng-template #orderStatus let-order>
+        @if (order.status === 'Awaiting lab confirmation') {
+          <form class="status-form" (submit)="$event.preventDefault(); setPrice(order.id, priceInput.value)">
+            <label>Price shown to the client (USD)<input #priceInput type="number" min="0" max="1000000" step="0.01" required [value]="order.subtotal_cents / 100"></label>
+            <button type="submit" class="btn btn-outline" [disabled]="saving()">Save price</button>
+          </form>
+        } @else { <p class="muted">Price shown to the client: {{ money(order.subtotal_cents / 100) }} USD</p> }
         @if (nextStatuses(order.status).length) {
           <form class="status-form" (submit)="$event.preventDefault(); changeStatus(order.id, nextStatus.value)">
             <label>Update order status<select #nextStatus required>
@@ -138,7 +144,8 @@ type CustomerProfile = {
   `,
   styles: `
     .notes { white-space: pre-line; }
-    .manage{border:1px solid var(--line);padding:.6rem;background:#f6f9f6}.manage summary{cursor:pointer;font-weight:600;font-size:.85rem}.manage form,.status-form{display:grid;gap:.55rem;margin-top:.65rem}.manage label,.status-form label{display:grid;gap:.2rem;font-size:.8rem}.manage input,.status-form select{width:100%;padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.manage .btn,.status-form .btn{justify-self:start}.notice{color:var(--primary)}
+    .muted { color: var(--muted); font-size: .85rem; }
+    .manage{border:1px solid var(--line);padding:.6rem;background:#f6f9f6}.manage summary{cursor:pointer;font-weight:600;font-size:.85rem}.manage form,.status-form{display:grid;gap:.55rem;margin-top:.65rem}.manage label,.status-form label{display:grid;gap:.2rem;font-size:.8rem}.manage input,.status-form select,.status-form input{width:100%;padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.manage .btn,.status-form .btn{justify-self:start}.notice{color:var(--primary)}
     .admin-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.record-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;align-items:start}.record-row{border-top:1px solid var(--line);padding-top:.75rem;overflow-wrap:anywhere;font-size:.9rem}.record-row ul{padding-inline-start:1.25rem}.record-row a{font-size:.8rem}
     .admin{padding-block:3rem 6rem;display:grid;gap:1rem}.admin>.text-link,.card .btn{width:fit-content}.admin h1{font-size:clamp(2rem,5vw,3.5rem)}
     .switcher,.search,.pagination{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.switcher button{padding:.6rem 1rem;background:var(--surface);border:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer}.switcher button[aria-pressed=true]{background:var(--primary);color:white}
@@ -251,6 +258,12 @@ export class AdminPage implements OnInit {
       input.value = '';
       this.fileChosen.set(false);
     }
+  }
+
+  protected async setPrice(orderId: string, value: string) {
+    const totalUsd = Number(value);
+    if (value === '' || !Number.isFinite(totalUsd) || totalUsd < 0) return;
+    await this.save('orders/' + encodeURIComponent(orderId) + '/price', { totalUsd }, 'Price saved. The client sees it once you confirm the order.');
   }
 
   protected async changeStatus(orderId: string, status: string) {

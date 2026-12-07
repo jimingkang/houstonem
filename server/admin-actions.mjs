@@ -3,6 +3,7 @@ import { updateOrderStatus } from './orders.mjs';
 export const reportUploadPath = /^\/api\/admin\/customers\/(\d+)\/reports$/;
 const subscriptionPath = /^\/api\/admin\/customers\/(\d+)\/subscriptions$/;
 const orderStatusPath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/status$/;
+const orderPricePath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/price$/;
 const MAX_PDF = 25 * 1024 * 1024;
 
 class InputError extends Error {
@@ -43,6 +44,7 @@ export async function mutateAdmin(req, json, db, path) {
   const report = reportUploadPath.exec(path);
   const subscription = subscriptionPath.exec(path);
   const order = orderStatusPath.exec(path);
+  const priceFor = orderPricePath.exec(path);
 
   try {
     if (report || subscription) {
@@ -76,6 +78,18 @@ export async function mutateAdmin(req, json, db, path) {
       const { id } = await db.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,issued_at,filename,mime,content) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id')
         .get(customerId,title,sample,analysis,'Ready',new Date().toISOString().slice(0,10),filename,'application/pdf',content);
       return json(201, { id: Number(id) });
+    }
+
+    // The one price the client sees: set while the order awaits confirmation, fixed once confirmed.
+    if (priceFor) {
+      const body = await readJson(req);
+      const cents = Math.round(Number(body?.totalUsd) * 100);
+      if (typeof body?.totalUsd !== 'number' || !Number.isSafeInteger(cents) || cents < 0 || cents > 100_000_000) return json(400, { error: 'Enter a price between $0 and $1,000,000.' });
+      const result = await db.prepare("UPDATE orders SET subtotal_cents=? WHERE id=? AND status='Awaiting lab confirmation'").run(cents, priceFor[1]);
+      if (!Number(result?.changes ?? result?.rowCount ?? 0)) {
+        return await db.prepare('SELECT 1 FROM orders WHERE id=?').get(priceFor[1]) ? json(409, { error: 'The price can change only while the order awaits lab confirmation.' }) : json(404, { error: 'Order not found.' });
+      }
+      return json(200, { subtotal_cents: cents });
     }
 
     if (order) {

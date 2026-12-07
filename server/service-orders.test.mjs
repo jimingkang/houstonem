@@ -231,6 +231,19 @@ test('project inquiries take split names, a preferred contact method and no serv
     assert.match(signedOrder.notes, /^Company: Lab X\nPreferred contact method: Email\n\n/);
     assert.equal(db.prepare('SELECT shipping_name FROM orders WHERE id=?').get(signedOrder.id).shipping_name, 'Grace B Hopper');
     assert.equal(db.prepare("SELECT company FROM customers WHERE email='client@example.com'").get().company, 'Navy', 'the account keeps its company');
+    const staff = addCustomer(db, 'staff@example.com', 'staff-password-123', 'Staff', 'HEM');
+    db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
+    const staffLogin = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'staff@example.com', password: 'staff-password-123' }) });
+    const staffCookie = staffLogin.headers.get('set-cookie').split(';')[0];
+    const adminPost = (path, body) => fetch(base + '/api/admin/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: staffCookie }, body: JSON.stringify(body) });
+    const mine = async () => (await (await fetch(base + '/api/portal', { headers: { Cookie: cookie } })).json()).orders.find(o => o.id === signedOrder.id);
+    assert.equal((await mine()).quoted_total, null, 'no price before the lab confirms');
+    assert.equal((await adminPost(`orders/${signedOrder.id}/price`, { totalUsd: -1 })).status, 400);
+    assert.equal((await adminPost(`orders/${signedOrder.id}/price`, { totalUsd: 1234.5 })).status, 200);
+    assert.equal((await mine()).quoted_total, null);
+    assert.equal((await adminPost(`orders/${signedOrder.id}/status`, { status: 'Confirmed - awaiting payment' })).status, 200);
+    assert.equal((await mine()).quoted_total, 1234.5);
+    assert.equal((await adminPost(`orders/${signedOrder.id}/price`, { totalUsd: 1 })).status, 409, 'confirmation fixes the price');
   } finally {
     await new Promise(resolve => server.close(resolve));
     db.close();
