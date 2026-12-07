@@ -44,9 +44,9 @@ import { NotFoundPage } from '../not-found/not-found';
             <app-sem-frame [image]="s.image" [priority]="true" sizes="(min-width: 1024px) 60vw, 100vw" />
           </div>
           @if (pricing(); as price) {
-            <aside class="quote-card" aria-label="Request a quote">
+            <aside class="quote-card" aria-label="Inquiry about my project">
               <span class="eyebrow">{{ price.category }}</span>
-              <h2>Request a quote</h2>
+              <h2>Inquiry about my project</h2>
               @if (price.startingUsd !== null) {
                 <p class="muted">Pricing depends on your materials and scope, so we quote every project by email. Send the details and the lab will reply with a quote.</p>
                 @if (price.unit === 'sample') {

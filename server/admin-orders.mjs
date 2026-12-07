@@ -90,7 +90,7 @@ export async function createAdminOrder(db, body) {
   const lines = serviceLines(body.items);
   const contactEmail = email(body.shipping_email);
   const address = text(body.shipping_address, 'Shipping address', 500, { required: false });
-  const notes = text(body.notes, 'Order notes', 1500, { required: false });
+  const notes = text(body.notes, 'Order notes', 1600, { required: false });
   return transaction(db, async tx => {
     const customer = await tx.prepare('SELECT id,name FROM customers WHERE id=?').get(customerId);
     if (!customer) throw new OrderInputError(404, 'Customer not found.');
@@ -111,7 +111,7 @@ export async function updateAdminOrder(db, id, body) {
   if (body?.shipping_name !== undefined) changes.shipping_name = text(body.shipping_name, 'a contact name', 150);
   if (body?.shipping_email !== undefined) changes.shipping_email = email(body.shipping_email);
   if (body?.shipping_address !== undefined) changes.shipping_address = text(body.shipping_address, 'Shipping address', 500, { required: false });
-  if (body?.notes !== undefined) changes.notes = text(body.notes, 'Order notes', 1500, { required: false });
+  if (body?.notes !== undefined) changes.notes = text(body.notes, 'Order notes', 1600, { required: false });
   const lines = body?.items === undefined ? null : serviceLines(body.items);
   return transaction(db, async tx => {
     const lock = tx.dialect === 'postgres' ? ' FOR UPDATE' : '';
