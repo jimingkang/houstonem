@@ -34,7 +34,7 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
   const email = typeof body.email === 'string' ? body.email.trim() : '';
   const notes = typeof body.notes === 'string' ? body.notes.trim() : '';
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: 'Enter a valid contact email.' });
-  if (notes.length < 10 || notes.length > 1500) return json(400, { error: 'Describe your samples and testing needs in 10–1,500 characters.' });
+  if (notes.length < 10 || notes.length > 1500) return json(400, { error: 'Describe your project and testing needs in 10–1,500 characters.' });
   let account = null;
   if (!user) {
     const name = typeof body.name === 'string' ? body.name.trim() : '';

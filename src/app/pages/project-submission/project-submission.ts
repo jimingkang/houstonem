@@ -3,16 +3,16 @@ import { RouterLink } from '@angular/router';
 import { CONTACT } from '../../data/site.data';
 import { PageHeader } from '../../shared/page-header';
 
-/** Practical guide to preparing and sending samples, modeled on a lab "sample shipping" page. */
+/** Practical guide to preparing and sending project materials to the lab. */
 @Component({
-  selector: 'app-sample-submission-page',
+  selector: 'app-project-submission-page',
   imports: [RouterLink, PageHeader],
   template: `
     <app-page-header
       eyebrow="Before you ship"
-      title="How to send samples"
-      crumb="Sample submission"
-      lead="A few minutes of preparation protects the evidence on your sample and gets you results faster. Here is what we need, and how to pack it."
+      title="How to send your project"
+      crumb="Project submission"
+      lead="A few minutes of preparation protects the evidence in your project and gets you results faster. Here is what we need, and how to pack it."
     >
       <div class="hero-actions">
         <a class="btn btn-primary" routerLink="/contact">Contact the lab first <span aria-hidden="true">↗</span></a>
@@ -49,7 +49,7 @@ import { PageHeader } from '../../shared/page-header';
 
     <section class="section tinted" aria-labelledby="include-title">
       <div class="container stack">
-        <h2 id="include-title" class="h2">What to include with your samples</h2>
+        <h2 id="include-title" class="h2">What to include with your project</h2>
         <ul class="checklist">
           @for (item of include; track item) {
             <li>{{ item }}</li>
@@ -60,7 +60,7 @@ import { PageHeader } from '../../shared/page-header';
 
     <section class="section" aria-labelledby="pack-title">
       <div class="container stack">
-        <h2 id="pack-title" class="h2">Packing by sample type</h2>
+        <h2 id="pack-title" class="h2">Packing by material type</h2>
         <div class="pack-grid">
           @for (t of packing; track t.type) {
             <article class="card">
@@ -72,7 +72,7 @@ import { PageHeader } from '../../shared/page-header';
         </div>
         <p class="note">
           <strong>Hazardous or regulated material?</strong> Tell us before shipping and include any safety data sheet.
-          We will confirm whether we can accept the sample and how it should be packed.
+          We will confirm whether we can accept the material and how it should be packed.
         </p>
       </div>
     </section>
@@ -81,7 +81,7 @@ import { PageHeader } from '../../shared/page-header';
       <div class="container band">
         <div>
           <h2>Ready to send something?</h2>
-          <p>Tell us about the sample first. We will confirm the right analysis and a quote before anything ships.</p>
+          <p>Tell us about your project first. We will confirm the right analysis and a quote before anything ships.</p>
         </div>
         <a class="btn btn-light" routerLink="/contact">Request a quote <span aria-hidden="true">↗</span></a>
       </div>
@@ -112,25 +112,25 @@ import { PageHeader } from '../../shared/page-header';
     .btn-light{background:#d8e5c8;color:#173d33}
   `,
 })
-export class SampleSubmissionPage {
+export class ProjectSubmissionPage {
   protected readonly contact = CONTACT;
 
   protected readonly steps = [
-    { title: 'Contact us before you ship', text: 'Describe the material and your question. We recommend the technique, confirm the sample size and preparation, and send a quote.' },
-    { title: 'Label each sample', text: 'Give every sample a short, unique ID and write the same ID on your sample list. Mark the area of interest if there is one.' },
-    { title: 'Pack to protect the evidence', text: 'Keep surfaces clean and dry, and stop parts from moving in the box. See the packing tips by sample type below.' },
+    { title: 'Contact us before you ship', text: 'Describe the material and your question. We recommend the technique, confirm the specimen size and preparation, and send a quote.' },
+    { title: 'Label each piece', text: 'Give every piece a short, unique ID and write the same ID on your project list. Mark the area of interest if there is one.' },
+    { title: 'Pack to protect the evidence', text: 'Keep surfaces clean and dry, and stop parts from moving in the box. See the packing tips by material type below.' },
     { title: 'Ship or drop off', text: 'Send the package to our Houston laboratory, or bring it in. Email us the tracking number so we can watch for it.' },
-    { title: 'We confirm receipt', text: 'We check the samples against your list and confirm the scope and timeline before analysis starts.' },
+    { title: 'We confirm receipt', text: 'We check the package contents against your list and confirm the scope and timeline before analysis starts.' },
   ];
 
   protected readonly include = [
     'Your name, company, phone and email',
     'The service you need, or the question you want answered',
-    'A list of sample IDs that matches the labels',
+    'A list of piece IDs that matches the labels',
     'Material type, alloy or grade, if known',
     'Service history, operating conditions or photos for failed parts',
     'Your deadline, and whether you want to join a live remote session',
-    'Whether samples should be returned or can be discarded',
+    'Whether materials should be returned or can be discarded',
     'Any safety information for hazardous materials',
   ];
 
@@ -140,6 +140,6 @@ export class SampleSubmissionPage {
     { type: 'Liquids & oils', tip: 'Use a clean, leak-proof, sealed container inside a second bag. Tell us the volume and what the fluid is.', link: '/services/contamination' },
     { type: 'Powders & particles', tip: 'Use a sealed, labeled vial. Avoid tape or adhesives touching the material.', link: '/services/particle-analysis' },
     { type: 'Polymers & films', tip: 'Avoid touching the area of interest. Keep films flat and away from heat.', link: '/services/micro-ftir' },
-    { type: 'Core samples', tip: 'Note the depth and orientation, and keep fragile pieces cushioned and separated.', link: '/services/core-samples' },
+    { type: 'Geological cores', tip: 'Note the depth and orientation, and keep fragile pieces cushioned and separated.', link: '/services/core-samples' },
   ];
 }

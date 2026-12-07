@@ -45,7 +45,7 @@ try {
   } else if(command==='report') {
     const [email,title,sample,analysis,file]=args;
     const customer=await db.prepare('SELECT id FROM customers WHERE email=?').get(email);
-    if(!customer || !title || !sample || !analysis || !file) throw Error('Usage: report email "Title" "Sample ID" "Analysis" /path/report.pdf');
+    if(!customer || !title || !sample || !analysis || !file) throw Error('Usage: report email "Title" "Project ID" "Analysis" /path/report.pdf');
     const content=readFileSync(file);
     if(content.length>25*1024*1024 || content.subarray(0,5).toString()!=='%PDF-') throw Error('Provide a PDF file up to 25 MB.');
     await db.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,issued_at,filename,mime,content) VALUES(?,?,?,?,?,?,?,?,?)').run(customer.id,title,sample,analysis,'Ready',new Date().toISOString().slice(0,10),basename(file),'application/pdf',content);

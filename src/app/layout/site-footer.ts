@@ -35,7 +35,7 @@ import { BrandMark } from '../shared/brand-mark';
           </ul>
           <h2 class="sub">For clients</h2>
           <ul>
-            <li><a routerLink="/sample-submission">How to send samples</a></li>
+            <li><a routerLink="/project-submission">How to send your project</a></li>
             <li><a routerLink="/services">Service catalog</a></li>
             <li><a routerLink="/portal">Client portal</a></li>
           </ul>

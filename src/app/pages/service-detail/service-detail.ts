@@ -36,9 +36,9 @@ import { NotFoundPage } from '../not-found/not-found';
             </ul>
             @if (pricing(); as price) {
               <dl class="specs">
-                <div><dt>Suitable samples</dt><dd>{{ price.sample }}</dd></div>
+                <div><dt>What to send</dt><dd>{{ price.sample }}</dd></div>
                 <div><dt>What you receive</dt><dd>{{ price.deliverable }}</dd></div>
-                <div><dt>Turnaround</dt><dd>Confirmed by the lab once the sample and scope are reviewed.</dd></div>
+                <div><dt>Turnaround</dt><dd>Confirmed by the lab once the project and scope are reviewed.</dd></div>
               </dl>
             }
             <app-sem-frame [image]="s.image" [priority]="true" sizes="(min-width: 1024px) 60vw, 100vw" />
@@ -48,9 +48,9 @@ import { NotFoundPage } from '../not-found/not-found';
               <span class="eyebrow">{{ price.category }}</span>
               <h2>Request a quote</h2>
               @if (price.startingUsd !== null) {
-                <p class="muted">Pricing depends on your samples and scope, so we quote every project by email. Send the details and the lab will reply with a quote.</p>
+                <p class="muted">Pricing depends on your materials and scope, so we quote every project by email. Send the details and the lab will reply with a quote.</p>
                 @if (price.unit === 'sample') {
-                  <label class="quantity">Number of samples
+                  <label class="quantity">Number of specimens
                     <input type="number" min="1" [max]="maxSamples" step="1" [value]="samples()" (input)="samples.set($event.target.value)">
                   </label>
                   @if (!validSamples()) { <p class="muted" role="status">Enter a whole number between 1 and {{ maxSamples }}.</p> }
@@ -168,8 +168,8 @@ export class ServiceDetailPage {
   protected readonly samples = signal('1');
   protected readonly maxSamples = MAX_QUOTE_SAMPLES;
   protected quoteMailto(title: string): string {
-    const scope = this.pricing()?.unit === 'sample' ? `${this.quantity()} ${this.quantity() === 1 ? 'sample' : 'samples'}` : '1 project';
-    const body = [`Service: ${title}`, `Quantity: ${scope}`, '', 'Material and sample condition:', '', 'What we need to find out:', '', 'Deadline:'].join('\n');
+    const scope = this.pricing()?.unit === 'sample' ? `${this.quantity()} ${this.quantity() === 1 ? 'specimen' : 'specimens'}` : '1 project';
+    const body = [`Service: ${title}`, `Quantity: ${scope}`, '', 'Material and condition:', '', 'What we need to find out:', '', 'Deadline:'].join('\n');
     return `mailto:${CONTACT.email}?subject=${encodeURIComponent(`Quote request — ${title}`)}&body=${encodeURIComponent(body)}`;
   }
   protected readonly validSamples = computed(() => /^\d+$/.test(this.samples()) && Number(this.samples()) >= 1 && Number(this.samples()) <= MAX_QUOTE_SAMPLES);

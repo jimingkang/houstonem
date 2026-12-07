@@ -24,7 +24,7 @@ import { RouterLink } from '@angular/router';
                 composition of any feature in real time.
               </p>
               <p>
-                Liquid samples can be filtered, dried and analyzed. Results are reported as elemental spectrums,
+                Liquids can be filtered, dried and analyzed. Results are reported as elemental spectrums,
                 quantitative atomic and weight percent, and x-ray maps overlaid onto the SEM image.
               </p>
             </div>
@@ -42,10 +42,10 @@ import { RouterLink } from '@angular/router';
               <p>
                 Occasionally, SEM/EDS analysis returns a carbon signal without much more information. That is why we
                 acquired a <strong>micro FT-IR system</strong> — to discover the chemical distribution of materials in
-                heterogeneous samples.
+                heterogeneous materials.
               </p>
               <p>
-                FT-IR determines the sample&apos;s chemical composition and structure when the material is carbon
+                FT-IR determines the material&apos;s chemical composition and structure when the material is carbon
                 based. Together with ChemiSEM, it lets us analyze a wide range of chemicals, materials, and organic and
                 inorganic compounds.
               </p>

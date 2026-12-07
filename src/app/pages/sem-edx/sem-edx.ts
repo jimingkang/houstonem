@@ -158,7 +158,7 @@ export class SemEdxPage {
     'Was corrosion the cause for this material to break or fail?',
   ];
   protected readonly signals = [
-    { code: 'SE', name: 'Secondary Electrons', use: 'Topographical imaging of the sample surface.' },
+    { code: 'SE', name: 'Secondary Electrons', use: 'Topographical imaging of the specimen surface.' },
     { code: 'BSE', name: 'Backscattered Electrons', use: 'Atomic number contrast imaging to separate phases.' },
     { code: 'EDS', name: 'Characteristic X-rays', use: 'Chemical analysis by Energy Dispersive Spectrometry.' },
   ];

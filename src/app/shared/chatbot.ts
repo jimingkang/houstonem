@@ -29,7 +29,7 @@ interface Message {role:'user'|'assistant';content:string;}
 export class Chatbot {
   protected readonly open=signal(false);protected readonly busy=signal(false);protected readonly error=signal('');protected readonly messages=signal<Message[]>([]);
   protected draft='';protected account=false;
-  protected readonly prompts=['Which analysis service do I need?','How do I send a sample?','Can I watch the analysis remotely?'];
+  protected readonly prompts=['Which analysis service do I need?','How do I send my project materials?','Can I watch the analysis remotely?'];
   @ViewChild('transcript') transcript?:ElementRef<HTMLElement>;@ViewChild('composer') composer?:ElementRef<HTMLTextAreaElement>;@ViewChild('launcher') launcher?:ElementRef<HTMLButtonElement>;
   private readonly injector=inject(Injector);
   protected toggle(){if(this.open())this.close();else{this.open.set(true);this.render(true);}}

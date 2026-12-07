@@ -83,13 +83,13 @@ export const IMAGES = {
   // OneDrive: 00 Pictures/EXAMPLE PTFE Side 20kX - Copy.jpg
   polymers: img('polymers', 'SEM image of a PTFE surface at 20 000 x', { mag: '20 000 x' }),
   // OneDrive: Liquid & Oils/22-589 Liquid Residue 2000X-1.tif
-  liquids: img('liquids-oils', 'ColorSEM image of residue filtered from a liquid sample at 2 000 x', { mag: '2 000 x' }),
+  liquids: img('liquids-oils', 'ColorSEM image of residue filtered from a liquid at 2 000 x', { mag: '2 000 x' }),
   // OneDrive: 00 Pictures/24-331 Ni-Zr Powder-2 650X Zr-Co.tif
   powders: img('powders', 'ColorSEM element map of a nickel-zirconium powder at 650 x', { mag: '650 x' }),
   // houstonem.com/images/coatings/coating-layers.jpg
   coatings: img('coatings', 'SEM cross-section of coating layers with thickness measurements'),
   // OneDrive: 00 Pictures/Sample of clay-like material ... 2000x a.tif
-  core: img('core-samples', 'ColorSEM element map of a clay-like mineral sample at 2 000 x', { mag: '2 000 x' }),
+  core: img('core-samples', 'ColorSEM element map of a clay-like mineral at 2 000 x', { mag: '2 000 x' }),
   // OneDrive: 00 Pictures/NEW CUT C-5, Origin C-5 -IG-500X.jpg
   failure: img('failure', 'SEM image of an intergranular fracture surface at 500 x', { mag: '500 x' }),
   // houstonem.com/images/gallery2/1.jpg
@@ -97,7 +97,7 @@ export const IMAGES = {
   // OneDrive: 00 Pictures/165-23-00125-009 100X (23-367).jpg
   particle: img('particle', 'Particle analysis image with particles color-coded by composition at 100 x', { mag: '100 x' }),
   // OneDrive: 00 Pictures/FTIR photo for google business.jpg
-  ftir: img('ftir', 'Micro FT-IR chemical map, sample image and spectrum', { det: 'FT-IR' }),
+  ftir: img('ftir', 'Micro FT-IR chemical map, specimen image and spectrum', { det: 'FT-IR' }),
   // houstonem.com/images/gallery6/4.jpg
   insect: img('insect', "SEM image of a mosquito's compound eyes"),
   // houstonem.com/images/gallery7/4.jpg
@@ -114,10 +114,10 @@ export const SERVICES: Service[] = [
     title: 'Scanning Electron Microscopy',
     short: 'SEM',
     summary:
-      'High magnification, high-resolution imaging of the sample surface and near-surface — including Low Vacuum mode and three Backscattered Electron imaging modes.',
+      'High magnification, high-resolution imaging of the specimen surface and near-surface — including Low Vacuum mode and three Backscattered Electron imaging modes.',
     body: [
-      'The Scanning Electron Microscope (SEM) provides high magnification images at high resolution of the sample surface and near-surface. Our SEM can operate in Low Vacuum mode, and in three different modes of Backscattered Electron imaging.',
-      'Particles and features in the nanometer range can be observed and photographed. The SEM has many applications across many industries; our expertise lies in failure analysis, PDC analysis, phase and particle analysis, geological core samples, corrosion, metallurgy, and coatings.',
+      'The Scanning Electron Microscope (SEM) provides high magnification images at high resolution of the specimen surface and near-surface. Our SEM can operate in Low Vacuum mode, and in three different modes of Backscattered Electron imaging.',
+      'Particles and features in the nanometer range can be observed and photographed. The SEM has many applications across many industries; our expertise lies in failure analysis, PDC analysis, phase and particle analysis, geological cores, corrosion, metallurgy, and coatings.',
     ],
     highlights: ['Low Vacuum mode', 'Secondary & backscattered imaging', 'Nanometer-scale features', 'True remote viewing'],
     image: IMAGES.metals,
@@ -129,8 +129,8 @@ export const SERVICES: Service[] = [
     summary:
       'Elemental analysis and chemical characterization with the latest SDD technology — qualitative, quantitative, and real-time element mapping.',
     body: [
-      'Our Scanning Electron Microscope is paired with an Energy Dispersive Spectrometer (EDS) with the latest SDD technology. The EDS is used for the elemental analysis or chemical characterization of a sample.',
-      'Qualitative and quantitative analysis, as well as identification of unknown samples or inclusions, is possible. Relative concentrations in weight, oxide, or atomic formula percentages can be obtained from the EDS spectra, and results can be reported as elemental spectrums, quantitative tables, or x-ray maps overlaid onto the SEM image.',
+      'Our Scanning Electron Microscope is paired with an Energy Dispersive Spectrometer (EDS) with the latest SDD technology. The EDS is used for the elemental analysis or chemical characterization of a specimen.',
+      'Qualitative and quantitative analysis, as well as identification of unknown materials or inclusions, is possible. Relative concentrations in weight, oxide, or atomic formula percentages can be obtained from the EDS spectra, and results can be reported as elemental spectrums, quantitative tables, or x-ray maps overlaid onto the SEM image.',
     ],
     highlights: ['Elemental spectrums', 'Atomic & weight percent', 'X-ray mapping', 'Unknown inclusion ID'],
     image: IMAGES.particle,
@@ -205,19 +205,19 @@ export const SERVICES: Service[] = [
     summary: 'Identify contaminants in solids and liquids — even debris filtered from oil.',
     body: [
       'Identifying contaminants is one of the many applications for our Scanning Electron Microscope and Energy Dispersive X-ray system.',
-      'Contaminants can be identified in solids and liquids, even oil. Liquid samples are filtered, dried, and analyzed for particle identification and chemical composition.',
+      'Contaminants can be identified in solids and liquids, even oil. Liquids are filtered, dried, and analyzed for particle identification and chemical composition.',
     ],
     highlights: ['Oil debris', 'Filtered liquids', 'Process contamination', 'Particle chemistry'],
     image: IMAGES.liquids,
   },
   {
     slug: 'core-samples',
-    title: 'Geological Core Sample Analysis',
-    short: 'Core samples',
+    title: 'Geological Core Analysis',
+    short: 'Geological cores',
     summary: 'Characterize shale textures, organic particles, and microporosity without conductive coating.',
     body: [
       'Our SEM/EDS system can investigate small-scale textural features of shale and characterize organic particles and the distribution of microporosity.',
-      'This is done without having to add a conductive coating, which may obscure the fine details of the sample surface.',
+      'This is done without having to add a conductive coating, which may obscure the fine details of the specimen surface.',
     ],
     highlights: ['Shale texture', 'Microporosity', 'Organic particles', 'No coating required'],
     image: IMAGES.core,
@@ -226,10 +226,10 @@ export const SERVICES: Service[] = [
     slug: 'metallography',
     title: 'Metallography',
     short: 'Metallography',
-    summary: 'Expert sample preparation for metallograph and SEM — the backbone of most failure analyses.',
+    summary: 'Expert specimen preparation for metallograph and SEM — the backbone of most failure analyses.',
     body: [
       'Failure analysis is one of our strong suits. Our SEM/EDX and metallograph are usually the only equipment needed for most failure analyses.',
-      'Houston Electron Microscopy is knowledgeable in sample preparation — sectioning, mounting, polishing, and etching — for both the metallograph and the SEM.',
+      'Houston Electron Microscopy is knowledgeable in specimen preparation — sectioning, mounting, polishing, and etching — for both the metallograph and the SEM.',
     ],
     highlights: ['Sectioning & mounting', 'Polishing & etching', 'Grain structure', 'Weld evaluation'],
     image: IMAGES.metals,
@@ -274,12 +274,12 @@ export const SERVICES: Service[] = [
     slug: 'gold-sputtering',
     title: 'Gold Sputtering',
     short: 'Sputtering',
-    summary: 'Conductive gold coating, available at no extra charge when a sample benefits from it.',
+    summary: 'Conductive gold coating, available at no extra charge when your project benefits from it.',
     body: [
       'Although our scanning electron microscope does not require gold sputtering thanks to Low Vacuum mode, it is available at no extra charge.',
       'Sputter coating can improve imaging of highly non-conductive specimens at high magnification.',
     ],
-    highlights: ['No extra charge', 'Non-conductive samples', 'Optional', 'High magnification'],
+    highlights: ['No extra charge', 'Non-conductive materials', 'Optional', 'High magnification'],
     image: IMAGES.polymers,
   },
   {
@@ -287,7 +287,7 @@ export const SERVICES: Service[] = [
     title: 'Micro FT-IR Material Identification',
     short: 'Micro FT-IR',
     summary: 'Characterize small polymer fragments, films and organic residues using infrared spectroscopy.',
-    body: ['Micro FT-IR measures infrared absorption in a selected region of a sample. Its spectrum can help distinguish polymers and identify characteristic chemical groups in organic materials.', 'Complex mixtures or weak signals can limit identification. Discuss the sample and target area with the laboratory before shipping.'],
+    body: ['Micro FT-IR measures infrared absorption in a selected region of a specimen. Its spectrum can help distinguish polymers and identify characteristic chemical groups in organic materials.', 'Complex mixtures or weak signals can limit identification. Discuss your project and target area with the laboratory before shipping.'],
     highlights: ['Polymers and films', 'Organic residues', 'Infrared spectrum'],
     image: IMAGES.ftir,
   },
@@ -296,7 +296,7 @@ export const SERVICES: Service[] = [
     title: 'SEM/EDS Elemental Mapping',
     short: 'EDS mapping',
     summary: 'Visualize how elements are distributed across a selected surface or cross-section.',
-    body: ['SEM/EDS maps show where detectable elements occur across the selected field. Maps can help locate inclusions, compare phases and inspect the distribution of elements through a coating or interface.', 'The laboratory will confirm the field of view, target elements and preparation needed for your sample.'],
+    body: ['SEM/EDS maps show where detectable elements occur across the selected field. Maps can help locate inclusions, compare phases and inspect the distribution of elements through a coating or interface.', 'The laboratory will confirm the field of view, target elements and preparation needed for your project.'],
     highlights: ['Color elemental maps', 'Coatings and interfaces', 'Inclusions and phases'],
     image: IMAGES.particle,
   },
@@ -317,7 +317,7 @@ export const MATERIALS: Tile[] = [
   { label: 'Liquids & Oils', image: IMAGES.liquids, link: '/services/contamination' },
   { label: 'Powders', image: IMAGES.powders, link: '/services/particle-analysis' },
   { label: 'Coatings', image: IMAGES.coatings, link: '/services/coatings' },
-  { label: 'Core Samples', image: IMAGES.core, link: '/services/core-samples' },
+  { label: 'Geological Cores', image: IMAGES.core, link: '/services/core-samples' },
 ];
 
 export const ANALYSES: Tile[] = [
@@ -424,12 +424,12 @@ export const INDUSTRIES: Industry[] = [
   {
     slug: 'research-environmental',
     name: 'Research & Environmental',
-    summary: 'Universities, labs and environmental teams use our instruments for imaging and composition of natural and engineered samples.',
+    summary: 'Universities, labs and environmental teams use our instruments for imaging and composition of natural and engineered materials.',
     applications: [
-      'Imaging of biological and natural samples',
-      'Water, sediment and mineral samples',
+      'Imaging of biological and natural specimens',
+      'Water, sediment and mineral analysis',
       'Material characterization for research projects',
-      'Sample preparation with gold sputter coating',
+      'Specimen preparation with gold sputter coating',
     ],
     services: ['sem', 'eds', 'xrd', 'gold-sputtering'],
     image: IMAGES.seawater,

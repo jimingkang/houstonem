@@ -12,7 +12,7 @@ import { CONTACT } from '../data/site.data';
           <span class="eyebrow">1–5 day turnaround</span>
           <h2 id="cta-title">Talk to our Ph.D. expert about your unique materials project.</h2>
           <p>
-            Ship us the sample and watch the SEM/EDS session live over Microsoft Teams or Zoom — just as if
+            Ship us your project materials and watch the SEM/EDS session live over Microsoft Teams or Zoom — just as if
             you were in our lab.
           </p>
         </div>

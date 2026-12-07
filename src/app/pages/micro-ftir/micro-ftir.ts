@@ -12,7 +12,7 @@ import { CtaBand } from '../../shared/cta-band';
       eyebrow="Micro FT-IR · Organic analysis"
       title="When EDS says “carbon,” FT-IR says what it is"
       crumb="Micro FT-IR"
-      lead="Fourier Transform Infrared spectroscopy identifies the chemical composition and structure of carbon-based materials in heterogeneous samples."
+      lead="Fourier Transform Infrared spectroscopy identifies the chemical composition and structure of carbon-based materials in heterogeneous specimens."
     />
 
     <section class="section">
@@ -22,10 +22,10 @@ import { CtaBand } from '../../shared/cta-band';
             <p>
               Occasionally, SEM/EDS analysis will result in a carbon element without much more information. For that
               reason, Houston Electron Microscopy acquired a <strong>micro FT-IR system</strong> to discover the chemical
-              distribution of materials in heterogeneous samples.
+              distribution of materials in heterogeneous specimens.
             </p>
             <p>
-              FT-IR analysis determines the sample&apos;s chemical composition and structure. The SEM with ChemiSEM
+              FT-IR analysis determines the material&apos;s chemical composition and structure. The SEM with ChemiSEM
               technology and the micro FT-IR system together give us the ability to analyze a wide range of chemicals,
               materials, and organic and inorganic compounds.
             </p>
@@ -44,7 +44,7 @@ import { CtaBand } from '../../shared/cta-band';
     <section class="section workflow">
       <div class="container stack">
         <span class="eyebrow">Combined workflow</span>
-        <h2 class="h2">SEM/EDS and micro FT-IR on the same sample</h2>
+        <h2 class="h2">SEM/EDS and micro FT-IR on the same specimen</h2>
         <ol class="steps">
           @for (step of steps; track step.title) {
             <li class="card">

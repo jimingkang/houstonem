@@ -65,7 +65,7 @@ export async function mutateAdmin(req, json, db, path) {
       try { data = await new Response(bytes, { headers: { 'Content-Type': req.headers['content-type'] } }).formData(); }
       catch { return json(400, { error: 'Invalid report upload.' }); }
       const title = field(data.get('title'), 'a report title', 150);
-      const sample = field(data.get('sample_id'), 'a sample ID', 100);
+      const sample = field(data.get('sample_id'), 'a project ID', 100);
       const analysis = field(data.get('analysis'), 'an analysis type', 120);
       const file = data.get('file');
       if (!(file instanceof File) || !/\.pdf$/i.test(file.name) || file.size < 5) return json(400, { error: 'Choose a PDF report.' });

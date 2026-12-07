@@ -6,7 +6,7 @@ export type OrderTone = 'review' | 'due' | 'paid' | 'done' | 'cancelled';
 const STATUS: Record<OrderStatus, { customer: string; note: string; tone: OrderTone; step: number }> = {
   'Awaiting lab confirmation': { customer: 'Under review', note: 'We received your order. The lab is reviewing scope, pricing and delivery.', tone: 'review', step: 0 },
   'Confirmed - awaiting payment': { customer: 'Payment due', note: 'The lab confirmed your order. Payment is due before analysis starts.', tone: 'due', step: 1 },
-  Paid: { customer: 'Paid · in progress', note: 'Payment received. Your samples are scheduled for analysis.', tone: 'paid', step: 2 },
+  Paid: { customer: 'Paid · in progress', note: 'Payment received. Your project is scheduled for analysis.', tone: 'paid', step: 2 },
   Fulfilled: { customer: 'Completed', note: 'This order is complete. Reports appear in your document library.', tone: 'done', step: 3 },
   Cancelled: { customer: 'Cancelled', note: 'This order was cancelled. Contact the lab if you have questions.', tone: 'cancelled', step: -1 },
 };

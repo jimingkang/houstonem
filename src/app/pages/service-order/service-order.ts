@@ -21,7 +21,7 @@ import { SERVICE_PRICING, MAX_QUOTE_SAMPLES, quoteSampleCount } from '../../data
             <div class="card receipt" role="status">
               <h2>Quote request received</h2><p>{{ order.status }}</p>
               <p class="mono">{{ order.id }}</p>
-              @if (account(); as created) { <p>Your Client Portal account is ready. Sign in any time with <strong>{{ created.email }}</strong> and the password you chose.</p> }<p>The lab will review your samples and email you a quote. Nothing is charged until you agree to the quote.</p>
+              @if (account(); as created) { <p>Your Client Portal account is ready. Sign in any time with <strong>{{ created.email }}</strong> and the password you chose.</p> }<p>The lab will review your project and email you a quote. Nothing is charged until you agree to the quote.</p>
               <a class="btn btn-primary" routerLink="/portal">View my requests ↗</a>
             </div>
           } @else {
@@ -29,9 +29,9 @@ import { SERVICE_PRICING, MAX_QUOTE_SAMPLES, quoteSampleCount } from '../../data
               <div class="card summary">
                 <h2>Request summary</h2>
                 <p>{{ entry.summary }}</p>
-                <dl><div><dt>Quantity</dt><dd>{{ quantity() }} {{ rate.unit }}{{ quantity() === 1 ? '' : 's' }}</dd></div>
+                <dl><div><dt>Quantity</dt><dd>{{ quantity() }} {{ rate.unit === 'sample' ? 'specimen' : rate.unit }}{{ quantity() === 1 ? '' : 's' }}</dd></div>
                 <div class="total"><dt>Price</dt><dd>Quoted by email</dd></div></dl>
-                <p class="note">We negotiate pricing by email. The lab reviews your samples and replies with scope, turnaround and a quote. No online payment is collected.</p>
+                <p class="note">We negotiate pricing by email. The lab reviews your project and replies with scope, turnaround and a quote. No online payment is collected.</p>
                 <a class="text-link" [routerLink]="['/services', entry.slug]">Review service details ↗</a>
               </div>
               <div class="card">
@@ -39,13 +39,13 @@ import { SERVICE_PRICING, MAX_QUOTE_SAMPLES, quoteSampleCount } from '../../data
                 @if (loading()) { <p role="status">Preparing your request…</p> }
                 @else {
                   <form #orderForm="ngForm" (ngSubmit)="submit()">
-                    <h2>Tell us about your samples</h2>
+                    <h2>Tell us about your project</h2>
                     @if (newVisitor()) { <p class="note">We'll create your Client Portal account with these details. Sign in there to follow this request, order the service once we've sent your quote, and download reports. Already have an account? <a routerLink="/portal" [queryParams]="{ orderService: entry.slug, samples: quantity() }">Sign in first ↗</a></p>
                       <label>Your name<input name="name" autocomplete="name" maxlength="120" required [(ngModel)]="name" [disabled]="busy()"></label>
                       <label>Company (optional)<input name="company" autocomplete="organization" maxlength="160" [(ngModel)]="company" [disabled]="busy()"></label> }
                     <label>Contact email<input type="email" email name="email" autocomplete="email" maxlength="254" required [(ngModel)]="email" [disabled]="busy()"></label>
                     @if (newVisitor()) { <label>Create a password<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="256" required [(ngModel)]="password" [disabled]="busy()"></label> }
-                    <label>Sample and testing details<textarea name="notes" rows="5" minlength="10" maxlength="1500" required [(ngModel)]="notes" [disabled]="busy()" placeholder="Material, areas of interest, testing goals, and deadline"></textarea></label>
+                    <label>Project and testing details<textarea name="notes" rows="5" minlength="10" maxlength="1500" required [(ngModel)]="notes" [disabled]="busy()" placeholder="Material, areas of interest, testing goals, and deadline"></textarea></label>
                     <button class="btn btn-primary" type="submit" [disabled]="busy() || orderForm.invalid || notes.trim().length < 10">{{ busy() ? 'Submitting…' : 'Request a quote' }} ↗</button>
                   </form>
                 }

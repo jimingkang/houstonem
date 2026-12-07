@@ -38,10 +38,10 @@ export function guessService(text: string): string {
           <p>Your Client Portal account is ready. Sign in any time with <strong>{{ created.email }}</strong> and the password you chose.</p>
         }
         @if (signedIn()) {
-          <p>The lab will review your samples and email you a quote. Once it's confirmed, sign in to the Client Portal to order the service.</p>
+          <p>The lab will review your project and email you a quote. Once it's confirmed, sign in to the Client Portal to order the service.</p>
           <a class="btn btn-primary" routerLink="/portal" (click)="done.emit()">View my quotes ↗</a>
         } @else {
-          <p>The lab will review your samples and email you a quote at {{ email() }}. To order the service after that, you'll need a Client Portal account: tick "Create a Client Portal account" on your next request, or ask the lab to set one up for you.</p>
+          <p>The lab will review your project and email you a quote at {{ email() }}. To order the service after that, you'll need a Client Portal account: tick "Create a Client Portal account" on your next request, or ask the lab to set one up for you.</p>
         }
       </div>
     } @else {
@@ -74,11 +74,11 @@ export function guessService(text: string): string {
             </select>
           </label>
           @if (unit() === 'sample') {
-            <label class="qty">Samples<input type="number" name="quantity" min="1" [max]="maxSamples" step="1" required [ngModel]="quantity()" (ngModelChange)="quantity.set($event)" [disabled]="busy()"></label>
+            <label class="qty">Number of specimens<input type="number" name="quantity" min="1" [max]="maxSamples" step="1" required [ngModel]="quantity()" (ngModelChange)="quantity.set($event)" [disabled]="busy()"></label>
           }
         </div>
         <label><span>Anything else? <span class="optional">(optional)</span></span>
-          <textarea name="details" rows="3" maxlength="1000" [ngModel]="details()" (ngModelChange)="details.set($event)" [disabled]="busy()" placeholder="What you need to find out, deadline, sample size…"></textarea>
+          <textarea name="details" rows="3" maxlength="1000" [ngModel]="details()" (ngModelChange)="details.set($event)" [disabled]="busy()" placeholder="What you need to find out, deadline, specimen size…"></textarea>
         </label>
         @if (newVisitor()) {
           @if (!requireAccount()) {

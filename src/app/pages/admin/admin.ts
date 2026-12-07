@@ -70,7 +70,7 @@ type CustomerProfile = {
               <details class="manage"><summary>Upload report</summary>
                 <form #reportForm="ngForm" (ngSubmit)="uploadReport(record.customer.id, reportForm, reportFile)">
                   <label>Report title<input name="title" ngModel required maxlength="150"></label>
-                  <label>Sample ID<input name="sample_id" ngModel required maxlength="100"></label>
+                  <label>Project ID<input name="sample_id" ngModel required maxlength="100"></label>
                   <label>Analysis type<input name="analysis" ngModel required maxlength="120"></label>
                   <label>PDF report (up to 25 MB)<input #reportFile type="file" accept=".pdf,application/pdf" (change)="fileChosen.set(!!reportFile.files?.length)"></label>
                   <button type="submit" class="btn btn-primary" [disabled]="reportForm.invalid || !fileChosen() || saving()">Upload report</button>
@@ -109,8 +109,8 @@ type CustomerProfile = {
                 <div class="details">
                   <dl><div><dt>Customer ID</dt><dd>#{{ order.customer_id }}</dd></div><div><dt>Order contact</dt><dd>{{ order.shipping_name }} · <a [href]="'mailto:' + order.shipping_email">{{ order.shipping_email }}</a></dd></div>
                   @if (order.shipping_address) { <div><dt>Shipping address</dt><dd>{{ order.shipping_address }}</dd></div> }
-                  @if (order.notes) { <div><dt>Sample and order notes</dt><dd>{{ order.notes }}</dd></div> }</dl>
-                  <h2>Items</h2><ul>@for (item of order.items; track $index) { <li>{{ item.name }} × {{ item.quantity }} @if (item.unit) { ({{ item.unit }}) } · {{ money(item.price_cents / 100) }} USD each</li> }</ul>
+                  @if (order.notes) { <div><dt>Project and order notes</dt><dd>{{ order.notes }}</dd></div> }</dl>
+                  <h2>Items</h2><ul>@for (item of order.items; track $index) { <li>{{ item.name }} × {{ item.quantity }} @if (item.unit) { ({{ item.unit === 'sample' ? 'specimen' : item.unit }}) } · {{ money(item.price_cents / 100) }} USD each</li> }</ul>
                   <h2>Client files</h2>@if (order.files?.length) { <ul>@for (file of order.files; track file.id) { <li><a [href]="'/api/admin/orders/' + order.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB · {{ file.uploaded_by === 'lab' ? 'lab' : 'client' }} · {{ file.created_at.slice(0, 10) }}</li> }</ul> } @else { <p>No files uploaded.</p> }
                   <ng-container [ngTemplateOutlet]="orderStatus" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container>
                 </div>

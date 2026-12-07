@@ -14,14 +14,14 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
       <div class="container hero-layout">
         <div>
           <span class="eyebrow">Houston Electron Microscopy / Laboratory services</span>
-          <h1>Find the right analysis for your sample.</h1>
-          <p>Browse testing by technique or material question. Compare what each service delivers, then email the lab for a quote tailored to your samples.</p>
+          <h1>Find the right analysis for your project.</h1>
+          <p>Browse testing by technique or material question. Compare what each service delivers, then email the lab for a quote tailored to your project.</p>
         </div>
       </div>
     </section>
     <section class="container catalog" aria-label="Laboratory service catalog">
       <div class="filter-bar">
-        <label class="search"><span class="sr-only">Search laboratory services</span><input type="search" placeholder="Search techniques, samples or testing needs…" [value]="query()" (input)="query.set($event.target.value)"></label>
+        <label class="search"><span class="sr-only">Search laboratory services</span><input type="search" placeholder="Search techniques, materials or testing needs…" [value]="query()" (input)="query.set($event.target.value)"></label>
         <label class="category-select"><span class="sr-only">Filter by category</span><select #categorySelect [value]="category()" (change)="category.set(categorySelect.value)">
           <option value="">All categories</option>
           @for (item of categories; track item) { <option [value]="item">{{ item }}</option> }
@@ -37,7 +37,7 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
         </aside>
         <div>
           <div class="results-head"><h2>{{ category() || 'All services' }}</h2><p role="status">{{ filtered().length }} {{ filtered().length === 1 ? 'service' : 'services' }}</p></div>
-          <p class="pricing-note">Pricing is quoted by email. Tell the lab about your samples and we will reply with scope, turnaround and a quote.</p>
+          <p class="pricing-note">Pricing is quoted by email. Tell the lab about your project and we will reply with scope, turnaround and a quote.</p>
           <div class="cards">
             @for (service of filtered(); track service.slug) {
               <article class="service-card">
