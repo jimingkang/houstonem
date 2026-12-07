@@ -14,11 +14,13 @@
   --on-ink: var(--surface);
   --on-primary: var(--surface);
 
-  /* Aptos ships with Microsoft 365 / Windows 11 and is not licensed for web
-     embedding, so visitors without it fall back to the closest system sans. */
-  --font-sans: 'Aptos', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Aptos Display', 'Aptos', 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: 'Aptos Mono', 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  /* All site text uses Aptos. Aptos ships with Microsoft 365 and Windows 11;
+     elsewhere the stack falls back to the closest system sans-serif. */
+  --font-aptos: Aptos, 'Aptos Display', 'Segoe UI Variable', 'Segoe UI', system-ui,
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: var(--font-aptos);
+  --font-display: var(--font-aptos);
+  --font-mono: var(--font-aptos);
   --font-motto: 'Aptos Serif', Georgia, 'Times New Roman', serif;
 
   --radius: 0.2rem;
@@ -42,8 +44,18 @@ html {
 
 body {
   margin: 0;
+  font-family: var(--font-aptos);
   font-size: 1rem;
   line-height: 1.6;
+}
+
+/* Form controls don't inherit the page font by default. */
+button,
+input,
+select,
+textarea,
+optgroup {
+  font-family: inherit;
 }
 
 img {
@@ -58,13 +70,17 @@ a {
 h1,
 h2,
 h3,
-h4 {
+h4,
+h5,
+h6 {
   margin: 0;
   line-height: 1.15;
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.02em;
   text-wrap: balance;
+  /* Every heading line is shown in title case, including data-driven ones. */
+  text-transform: capitalize;
 }
 
 p {
