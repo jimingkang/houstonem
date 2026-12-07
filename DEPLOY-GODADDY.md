@@ -1,7 +1,8 @@
 # Deploying to GoDaddy cPanel hosting (MySQL)
 
-cPanel hosting offers MySQL but not PostgreSQL. The server uses MySQL when
-`DATABASE_URL` starts with `mysql://`, and creates every table it needs on startup.
+cPanel hosting offers MySQL but not PostgreSQL. The server uses MySQL when the
+`DB_HOST`/`DB_NAME`/`DB_USER`/`DB_PASSWORD` variables are set (or `DATABASE_URL`
+starts with `mysql://`), and creates every table it needs on startup.
 
 What you need: a cPanel plan whose cPanel home page has **Setup Node.js App**
 (under Software), with Node.js **22 or newer** in its version list. Without that tool
@@ -62,16 +63,22 @@ Extract) or cPanel **Git Version Control**. Include `dist/`, `server/`, `app.cjs
 | Application URL | your domain, for example `houstonem.com` |
 | Application startup file | `app.cjs` |
 
-Environment variables (**Add Variable**):
+Environment variables (**Add Variable**). The server reads the database settings
+the hosting panel gives as separate variables:
 
 | Name | Value |
 | --- | --- |
-| `DATABASE_URL` | `mysql://cpuser_hem:PASSWORD@localhost:3306/cpuser_houstonem` |
+| `DB_HOST` | `localhost` |
+| `DB_PORT` | `3306` |
+| `DB_NAME` | `cpuser_houstonem` |
+| `DB_USER` | `cpuser_hem` |
+| `DB_PASSWORD` | the user's password, exactly as typed (`DB_PASS` also works) |
 | `APP_ORIGIN` | `https://houstonem.com` |
 | `NODE_ENV` | `production` |
 
-If the password has characters such as `@ : / ? # %`, write them URL-encoded in
-`DATABASE_URL` (`@` is `%40`, `#` is `%23`, `%` is `%25`).
+The password can contain any characters; nothing needs escaping. If `DATABASE_URL` is
+also set, it wins over the `DB_*` variables (then special characters in its password
+must be URL-encoded: `@` is `%40`, `#` is `%23`, `%` is `%25`).
 
 Click **Create**, then **Run NPM Install**. If the install runs out of memory (it
 also installs the Angular build tools), copy the "Enter to the virtual environment"
@@ -83,7 +90,7 @@ command shown at the top of the page, run it in cPanel **Terminal**, then
 Open the site. In File Manager, `houstonem/stderr.log` (or the log path shown by
 Setup Node.js App) should contain `Database: MySQL (tables created if missing)`.
 `Database initialization failed: ER_ACCESS_DENIED_ERROR` means the user, password or
-database name in `DATABASE_URL` is wrong, or the user was not added to the database.
+database name in the `DB_*` variables is wrong, or the user was not added to the database.
 
 To create an administrator, open cPanel **Terminal**, enter the virtual environment
 (the command from step 5), then:
@@ -91,10 +98,19 @@ To create an administrator, open cPanel **Terminal**, enter the virtual environm
 ```sh
 cd ~/houstonem
 read -s -p 'New administrator password: ' CUSTOMER_PASSWORD; echo; export CUSTOMER_PASSWORD
-DATABASE_URL='mysql://cpuser_hem:PASSWORD@localhost:3306/cpuser_houstonem' \
+DB_NAME=cpuser_houstonem DB_USER=cpuser_hem DB_PASSWORD='PASSWORD' \
   npm run portal:manage -- admin-create you@houstonem.com "Your Name" "Houston EM"
 unset CUSTOMER_PASSWORD
 ```
+
+## Connecting from your own computer
+
+To run the site on your Mac against the GoDaddy database: in cPanel > **Remote MySQL**,
+add your public IP address, then put the same `DB_*` lines in `.env.local` with
+`DB_HOST` set to the host shown there (often your domain or the server's IP) instead of
+`localhost`. A remote connection uses TLS by default; if GoDaddy's MySQL has no TLS
+certificate the connection fails with an SSL error, and `DB_SSL=false` allows it without
+TLS (the password and data then cross the internet unencrypted).
 
 ## Updating the site
 

@@ -4,7 +4,7 @@
 //   npm run db:init
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
-import { databaseKind, isMysqlUrl, openDatabaseUrl } from './database-url.mjs';
+import { databaseKind, databaseUrl, isMysqlUrl, openDatabaseUrl } from './database-url.mjs';
 import { seedPostgresDemo } from './seed-postgres.mjs';
 
 if (existsSync('.env.local')) {
@@ -15,8 +15,9 @@ if (existsSync('.env.local')) {
   }
   for (const [key, value] of Object.entries(parseEnv(text))) if (!process.env[key]?.trim()) process.env[key] = value;
 }
-const url = process.env.DATABASE_URL;
-if (!url) { console.error('DATABASE_URL is not set. Add DATABASE_URL=postgres://user:pass@localhost:5432/db or DATABASE_URL=mysql://user:pass@localhost:3306/db to .env.local.'); process.exit(1); }
+let url;
+try { url = databaseUrl(); } catch (error) { console.error(error.message); process.exit(1); }
+if (!url) { console.error('No database is set. Add DATABASE_URL=postgres://user:pass@localhost:5432/db or DATABASE_URL=mysql://user:pass@localhost:3306/db to .env.local, or set DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD.'); process.exit(1); }
 const schema = process.env.DATABASE_SCHEMA || 'houstonem_demo';
 let db;
 try {

@@ -4,7 +4,7 @@ import { promisify, parseEnv } from 'node:util';
 import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
-import { databaseKind, openDatabaseUrl } from './database-url.mjs';
+import { databaseKind, databaseUrl, openDatabaseUrl } from './database-url.mjs';
 import { transaction } from './transactions.mjs';
 import { seedPostgresDemo } from './seed-postgres.mjs';
 import { addCustomer, openDatabase } from './db.mjs';
@@ -118,18 +118,19 @@ export async function startServer() {
   // This marker is packaged only for the separately authorized demo deployment.
   // Demo startup always uses a separate database directory, even if DATA_DIR is set.
   const demo = existsSync('deploy/pocketbay-demo.enabled');
-  let db;
-  const external = Boolean(process.env.DATABASE_URL?.trim());
-  const kind = databaseKind(process.env.DATABASE_URL);
+  let db, url;
+  try { url = databaseUrl(); } catch (error) { console.error('Database settings:', error.message); process.exit(1); }
+  const external = Boolean(url);
+  const kind = databaseKind(url);
   const schema = process.env.DATABASE_SCHEMA || 'houstonem_demo';
   try {
-    db = external ? await openDatabaseUrl(process.env.DATABASE_URL, schema) : demo ? openDatabase(resolve(process.env.POCKETBAY_DATA_DIR || 'server/data', 'demo')) : openDatabase();
+    db = external ? await openDatabaseUrl(url, schema) : demo ? openDatabase(resolve(process.env.POCKETBAY_DATA_DIR || 'server/data', 'demo')) : openDatabase();
     if (external && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
     if (!external && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
     if (!external && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
     const moved = await migrateInquiryOrders(db);
     if (moved) console.log(`Moved ${moved} project inquiries saved as orders to inquiries.`);
-    console.log(!external ? 'Database: SQLite (DATABASE_URL not set)' : kind === 'MySQL' ? 'Database: MySQL (tables created if missing)'
+    console.log(!external ? 'Database: SQLite (DATABASE_URL and DB_NAME not set)' : kind === 'MySQL' ? 'Database: MySQL (tables created if missing)'
       : `Database: PostgreSQL, schema "${schema}" (tables created if missing)`);
   } catch (error) {
     console.error('Database initialization failed:', error.code || error.name);

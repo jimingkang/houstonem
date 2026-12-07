@@ -39,3 +39,21 @@ test('MySQL has every table and column the SQLite schema has', () => {
   const mysql = Object.fromEntries(MYSQL_TABLES.map(([name, body]) => [name, names(body)]));
   assert.deepEqual(mysql, sqlite);
 });
+
+test('without DATABASE_URL, the DB_* variables from the hosting panel build the MySQL connection', async () => {
+  const { databaseUrl } = await import('./database-url.mjs');
+  const password = ` p@ss:w/o?r#d%20 'q"\\&+=!*()~中 `;
+  const env = { DB_HOST: 'localhost', DB_PORT: '3306', DB_NAME: 'cp_houstonem', DB_USER: 'cp_hem', DB_PASSWORD: password };
+  const options = mysqlOptions(databaseUrl(env));
+  assert.deepEqual([options.host, options.port, options.database, options.user, options.password], ['localhost', 3306, 'cp_houstonem', 'cp_hem', password]);
+  assert.equal(options.ssl, undefined, 'a local database needs no TLS');
+  assert.equal(mysqlOptions(databaseUrl({ ...env, DB_PASSWORD: undefined, DB_PASS: 'other#1' })).password, 'other#1', 'DB_PASS works too');
+  assert.equal(mysqlOptions(databaseUrl({ DB_NAME: 'n', DB_USER: 'u', DB_PASSWORD: 'p' })).port, 3306, 'host and port default to localhost:3306');
+  assert.equal(mysqlOptions(databaseUrl({ ...env, DB_HOST: '127.0.0.1:3307', DB_PORT: '' })).port, 3307);
+  assert.equal(databaseUrl({ ...env, DATABASE_URL: 'postgres://u:p@localhost/db' }), 'postgres://u:p@localhost/db', 'DATABASE_URL wins');
+  assert.equal(databaseUrl({}), '', 'nothing set: SQLite');
+  assert.deepEqual(mysqlOptions(databaseUrl({ ...env, DB_HOST: 'db.example.com' })).ssl, { rejectUnauthorized: true }, 'remote: TLS by default');
+  assert.equal(mysqlOptions(databaseUrl({ ...env, DB_HOST: 'db.example.com', DB_SSL: 'false' })).ssl, undefined);
+  assert.throws(() => databaseUrl({ DB_NAME: 'n' }), /DB_USER/);
+  assert.throws(() => databaseUrl({ ...env, DB_PORT: 'abc' }), /port number/);
+});

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { parseEnv } from 'node:util';
 import { transaction } from './transactions.mjs';
-import { openDatabaseUrl } from './database-url.mjs';
+import { databaseUrl, openDatabaseUrl } from './database-url.mjs';
 import { openDatabase, addCustomer } from './db.mjs';
 import { orderItems, updateOrderStatus } from './orders.mjs';
 if (existsSync('.env.local')) {
@@ -11,8 +11,8 @@ if (existsSync('.env.local')) {
   }
 }
 let db;
-try { db = process.env.DATABASE_URL?.trim() ? await openDatabaseUrl(process.env.DATABASE_URL, process.env.DATABASE_SCHEMA || undefined) : openDatabase(); }
-catch (error) { console.error('Database initialization failed:',error.code || error.name); process.exit(1); }
+try { const url = databaseUrl(); db = url ? await openDatabaseUrl(url, process.env.DATABASE_SCHEMA || undefined) : openDatabase(); }
+catch (error) { console.error('Database initialization failed:',error.code || error.message || error.name); process.exit(1); }
 const [command,...args]=process.argv.slice(2);
 try {
   if(command==='admin-create') {

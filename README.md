@@ -26,7 +26,7 @@ SQLite is initialized automatically at `server/data/portal.sqlite`. Set `DATA_DI
 
 ### PostgreSQL or MySQL
 
-Set `DATABASE_URL` to use a database server instead of SQLite: `postgres://user:pass@host:5432/db` (schema `DATABASE_SCHEMA`, default `houstonem_demo`) or `mysql://user:pass@host:3306/db` (tested on MySQL 8; MySQL 5.7 and MariaDB should also work). Tables are created on startup; `npm run db:init` does the same on its own. `npm run db:export-mysql` copies PostgreSQL data to MySQL. For cPanel hosting such as GoDaddy, see [DEPLOY-GODADDY.md](DEPLOY-GODADDY.md).
+Set `DATABASE_URL` to use a database server instead of SQLite: `postgres://user:pass@host:5432/db` (schema `DATABASE_SCHEMA`, default `houstonem_demo`) or `mysql://user:pass@host:3306/db` (tested on MySQL 8; MySQL 5.7 and MariaDB should also work). Without `DATABASE_URL`, the variables `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` (or `DB_PASS`) select MySQL. Tables are created on startup; `npm run db:init` does the same on its own. `npm run db:export-mysql` copies PostgreSQL data to MySQL. For cPanel hosting such as GoDaddy, see [DEPLOY-GODADDY.md](DEPLOY-GODADDY.md).
 
 ## Customer and report management
 
