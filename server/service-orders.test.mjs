@@ -264,6 +264,14 @@ test('project inquiries are managed apart from orders and never become one', asy
     assert.equal((await adminPost(`orders/${requested.id}/status`, { status: 'Confirmed - awaiting payment' })).status, 200);
     assert.equal((await mine()).quoted_total, 1234.5);
     assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: 1 })).status, 409, 'confirmation fixes the price');
+    db.prepare("INSERT INTO order_files(order_id,uploaded_by,filename,mime,size,content,created_at) VALUES(?,?,?,?,?,?,?)").run(requested.id,'customer','a.pdf','application/pdf',3,Buffer.from('pdf'),'2026-12-07');
+    assert.equal((await adminPost(`orders/${requested.id}/delete`, {})).status, 200);
+    assert.equal((await mine()), undefined, 'a deleted service is gone from the portal');
+    assert.equal(db.prepare('SELECT count(*) AS n FROM order_files WHERE order_id=?').get(requested.id).n, 0);
+    assert.equal((await adminPost(`orders/${requested.id}/delete`, {})).status, 404);
+    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/delete`, {})).status, 200);
+    assert.equal((await portal()).inquiries.find(entry => entry.id === clientInquiry.id), undefined);
+    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/delete`, {})).status, 404);
   } finally {
     await new Promise(resolve => server.close(resolve));
     db.close();

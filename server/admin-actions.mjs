@@ -1,10 +1,13 @@
 import { updateOrderStatus } from './orders.mjs';
+import { transaction } from './transactions.mjs';
 
 export const reportUploadPath = /^\/api\/admin\/customers\/(\d+)\/reports$/;
 const subscriptionPath = /^\/api\/admin\/customers\/(\d+)\/subscriptions$/;
 const orderStatusPath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/status$/;
 const orderPricePath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/price$/;
 const inquiryStatusPath = /^\/api\/admin\/inquiries\/([a-zA-Z0-9_-]{1,100})\/status$/;
+const orderDeletePath = /^\/api\/admin\/orders\/([a-zA-Z0-9_-]{1,100})\/delete$/;
+const inquiryDeletePath = /^\/api\/admin\/inquiries\/([a-zA-Z0-9_-]{1,100})\/delete$/;
 const MAX_PDF = 25 * 1024 * 1024;
 
 class InputError extends Error {
@@ -47,6 +50,8 @@ export async function mutateAdmin(req, json, db, path) {
   const order = orderStatusPath.exec(path);
   const priceFor = orderPricePath.exec(path);
   const inquiryStatus = inquiryStatusPath.exec(path);
+  const deleteOrder = orderDeletePath.exec(path);
+  const deleteInquiry = inquiryDeletePath.exec(path);
 
   try {
     if (report || subscription) {
@@ -80,6 +85,34 @@ export async function mutateAdmin(req, json, db, path) {
       const { id } = await db.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,issued_at,filename,mime,content) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id')
         .get(customerId,title,sample,analysis,'Ready',new Date().toISOString().slice(0,10),filename,'application/pdf',content);
       return json(201, { id: Number(id) });
+    }
+
+    // Deleting removes the record for good. Paid services stay as financial records.
+    if (deleteOrder) {
+      const result = await transaction(db, async tx => {
+        const lock = tx.dialect === 'postgres' ? ' FOR UPDATE' : '';
+        const found = await tx.prepare('SELECT status FROM orders WHERE id=?' + lock).get(deleteOrder[1]);
+        if (!found) return 404;
+        if (found.status === 'Paid') return 409;
+        if (!['Cancelled', 'Fulfilled'].includes(found.status)) {
+          for (const item of await tx.prepare('SELECT product_id,quantity FROM order_items WHERE order_id=?').all(deleteOrder[1])) {
+            await tx.prepare('UPDATE products SET stock=stock+? WHERE id=?').run(item.quantity, item.product_id);
+          }
+        }
+        await tx.prepare('UPDATE inquiries SET order_id=NULL WHERE order_id=?').run(deleteOrder[1]);
+        for (const table of ['order_files', 'order_items', 'service_order_items']) await tx.prepare(`DELETE FROM ${table} WHERE order_id=?`).run(deleteOrder[1]);
+        await tx.prepare('DELETE FROM orders WHERE id=?').run(deleteOrder[1]);
+        return 200;
+      });
+      if (result === 404) return json(404, { error: 'Service not found.' });
+      if (result === 409) return json(409, { error: 'Paid services cannot be deleted. Mark it Fulfilled instead.' });
+      return json(200, { deleted: deleteOrder[1] });
+    }
+
+    if (deleteInquiry) {
+      const result = await db.prepare('DELETE FROM inquiries WHERE id=?').run(deleteInquiry[1]);
+      if (!Number(result?.changes ?? 0)) return json(404, { error: 'Inquiry not found.' });
+      return json(200, { deleted: deleteInquiry[1] });
     }
 
     if (inquiryStatus) {

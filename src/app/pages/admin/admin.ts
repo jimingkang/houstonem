@@ -113,6 +113,7 @@ type CustomerProfile = {
                   } @else {
                     <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="setInquiryStatus(inquiry.id, 'Open')">Reopen</button>
                   }
+                  <div class="danger">@if (confirmDelete() === inquiry.id) { <span>Delete this inquiry for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('inquiries', inquiry.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(inquiry.id)">Delete inquiry</button> }</div>
                 </div>
               </details>
             } @empty { <p>No matching inquiries.</p> }
@@ -153,12 +154,15 @@ type CustomerProfile = {
             <button type="submit" class="btn btn-outline" [disabled]="saving()">Save status</button>
           </form>
         }
+        <div class="danger">@if (confirmDelete() === order.id) { <span>Delete this service for good?</span><button type="button" class="btn btn-danger" [disabled]="saving()" (click)="remove('orders', order.id)">Yes, delete</button><button type="button" class="btn btn-outline" (click)="confirmDelete.set(null)">Keep it</button> } @else { <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="confirmDelete.set(order.id)">Delete service</button> }</div>
       </ng-template>
     </section>
   `,
   styles: `
     .notes { white-space: pre-line; }
     .muted { color: var(--muted); font-size: .85rem; }
+    .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
+    .btn-danger { background: #b3261e; color: #fff; border: 1px solid #b3261e; }
     .manage{border:1px solid var(--line);padding:.6rem;background:#f6f9f6}.manage summary{cursor:pointer;font-weight:600;font-size:.85rem}.manage form,.status-form{display:grid;gap:.55rem;margin-top:.65rem}.manage label,.status-form label{display:grid;gap:.2rem;font-size:.8rem}.manage input,.status-form select,.status-form input{width:100%;padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.manage .btn,.status-form .btn{justify-self:start}.notice{color:var(--primary)}
     .admin-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.record-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;align-items:start}.record-row{border-top:1px solid var(--line);padding-top:.75rem;overflow-wrap:anywhere;font-size:.9rem}.record-row ul{padding-inline-start:1.25rem}.record-row a{font-size:.8rem}
     .admin{padding-block:3rem 6rem;display:grid;gap:1rem}.admin>.text-link,.card .btn{width:fit-content}.admin h1{font-size:clamp(2rem,5vw,3.5rem)}
@@ -274,6 +278,11 @@ export class AdminPage implements OnInit {
     const totalUsd = Number(value);
     if (value === '' || !Number.isFinite(totalUsd) || totalUsd < 0) return;
     await this.save('orders/' + encodeURIComponent(orderId) + '/price', { totalUsd }, 'Price saved. The client sees it once you confirm the order.');
+  }
+
+  protected readonly confirmDelete = signal<string | null>(null);
+  protected async remove(kind: 'orders' | 'inquiries', id: string) {
+    if (await this.save(kind + '/' + encodeURIComponent(id) + '/delete', {}, kind === 'orders' ? 'Service deleted.' : 'Inquiry deleted.')) this.confirmDelete.set(null);
   }
 
   protected async setInquiryStatus(inquiryId: string, status: 'Open' | 'Closed') {
