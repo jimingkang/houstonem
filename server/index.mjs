@@ -10,7 +10,7 @@ import { seedPostgresDemo } from './seed-postgres.mjs';
 import { addCustomer, openDatabase } from './db.mjs';
 import { seedLocalAdministrator, seedTestCustomer } from './seed-test.mjs';
 import { createChatHandler } from './chat.mjs';
-import { customerOrders } from './orders.mjs';
+import { customerInquiries, customerOrders } from './orders.mjs';
 import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
 import { orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
@@ -88,7 +88,7 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         res.setHeader('Set-Cookie',`hem_session=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${process.env.NODE_ENV==='production'?'; Secure':''}`);
         return json(200,{ok:true});
       }
-      if (path === '/api/portal' && req.method === 'GET') return json(200,{customer:asCustomer(user),orders:await customerOrders(db,user.id),subscriptions:await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=?').all(user.id),reports:await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename FROM reports WHERE customer_id=? ORDER BY id DESC').all(user.id)});
+      if (path === '/api/portal' && req.method === 'GET') return json(200,{customer:asCustomer(user),orders:await customerOrders(db,user.id),inquiries:await customerInquiries(db,user.id),subscriptions:await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=?').all(user.id),reports:await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename FROM reports WHERE customer_id=? ORDER BY id DESC').all(user.id)});
       if (orderFilesPath.test(path) && req.method === 'POST') return await uploadOrderFiles(req,json,db,user,path);
       if (req.method === 'GET' && await sendOrderFile(res,json,db,path,user.id)) return;
       const match = /^\/api\/reports\/(\d+)\/download$/.exec(path);

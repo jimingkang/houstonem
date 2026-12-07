@@ -23,6 +23,7 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer) {
       subscriptions: await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=? ORDER BY id DESC').all(id),
       reports: await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename,content IS NOT NULL AS has_file FROM reports WHERE customer_id=? ORDER BY id DESC').all(id),
       orders: await customerOrders(db, id, null, { internal: true }),
+      inquiries: await db.prepare('SELECT id,status,project,order_id,created_at FROM inquiries WHERE customer_id=? ORDER BY created_at DESC').all(id),
     });
   }
   const download = /^\/api\/admin\/reports\/(\d+)\/download$/.exec(url.pathname);
@@ -70,6 +71,15 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer) {
       const { customer_name, customer_email, ...details } = order;
       return { ...details, customer_name: asCustomer({ name: customer_name, email: customer_email }).name, items: await orderItems(db, order.id), files: await orderFiles(db, order.id) };
     })), total, page, pageSize: PAGE_SIZE });
+  }
+
+  if (url.pathname === '/api/admin/inquiries') {
+    const from = `FROM inquiries i JOIN customers c ON c.id=i.customer_id
+      WHERE lower(i.id || ' ' || i.contact_name || ' ' || i.contact_email || ' ' || i.company || ' ' || i.status || ' ' || i.project) LIKE ? ESCAPE '!'`;
+    const { total } = await db.prepare('SELECT CAST(count(*) AS INTEGER) AS total ' + from).get(search);
+    const inquiries = await db.prepare(`SELECT i.id,i.customer_id,i.status,i.contact_name,i.contact_email,i.company,i.phone,i.contact_method,i.project,i.order_id,i.created_at ${from}
+      ORDER BY i.created_at DESC,i.id DESC LIMIT ? OFFSET ?`).all(search, PAGE_SIZE, offset);
+    return json(200, { inquiries, total, page, pageSize: PAGE_SIZE });
   }
 
   return json(404, { error: 'Not found.' });

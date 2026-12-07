@@ -200,7 +200,7 @@ test('service quote requests keep internal estimates, hide prices, preserve old 
   }
 });
 
-test('project inquiries take split names, a preferred contact method and no service', async () => {
+test('project inquiries are kept apart from orders until the lab turns one into an order', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'hem-inquiries-'));
   const db = openDatabase(dir);
   const server = createPortalServer(db);
@@ -214,36 +214,67 @@ test('project inquiries take split names, a preferred contact method and no serv
     }
     const response = await post(inquiry());
     assert.equal(response.status, 201);
-    const { order } = await response.json();
-    assert.deepEqual(order.items, [], 'a general inquiry has no service line until the lab adds one');
-    assert.equal(order.notes, 'Preferred contact method: Phone\nPhone: 713-555-0100\n\nSample: metal tube\nProblem statement: failure analysis');
-    const stored = db.prepare('SELECT o.shipping_name,o.subtotal_cents,c.name,c.company FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?').get(order.id);
-    assert.deepEqual({ ...stored }, { shipping_name: 'Ada K Lovelace', subtotal_cents: 0, name: 'Ada K Lovelace', company: '' });
-    const byEmail = await post({ ...inquiry(), middleName: '', contactMethod: 'email', phone: '' });
-    assert.equal(byEmail.status, 201);
-    assert.match((await byEmail.json()).order.notes, /^Preferred contact method: Email\n\nSample/);
+    const { inquiry: sent, order: notAnOrder } = await response.json();
+    assert.equal(notAnOrder, undefined, 'an inquiry is not an order');
+    assert.match(sent.id, /^INQ-/);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM orders').get().n, 0);
+    const stored = db.prepare('SELECT i.contact_name,i.contact_method,i.phone,i.project,i.status,c.name FROM inquiries i JOIN customers c ON c.id=i.customer_id WHERE i.id=?').get(sent.id);
+    assert.deepEqual({ ...stored }, { contact_name: 'Ada K Lovelace', contact_method: 'phone', phone: '713-555-0100', project: 'Sample: metal tube\nProblem statement: failure analysis', status: 'Open', name: 'Ada K Lovelace' });
+    assert.equal((await post({ ...inquiry(), middleName: '', contactMethod: 'email', phone: '' })).status, 201);
+
     addCustomer(db, 'client@example.com', 'client-password-123', 'Grace Hopper', 'Navy');
     const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'client@example.com', password: 'client-password-123' }) });
     const cookie = login.headers.get('set-cookie').split(';')[0];
-    const signedIn = await fetch(base + '/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ ...inquiry(), firstName: 'Grace', middleName: 'B', lastName: 'Hopper', company: 'Lab X', contactMethod: 'email', phone: '' }) });
+    const clientPost = body => fetch(base + '/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify(body) });
+    const signedIn = await clientPost({ ...inquiry(), firstName: 'Grace', middleName: 'B', lastName: 'Hopper', company: 'Lab X', contactMethod: 'email', phone: '' });
     assert.equal(signedIn.status, 201);
-    const signedOrder = (await signedIn.json()).order;
-    assert.match(signedOrder.notes, /^Company: Lab X\nPreferred contact method: Email\n\n/);
-    assert.equal(db.prepare('SELECT shipping_name FROM orders WHERE id=?').get(signedOrder.id).shipping_name, 'Grace B Hopper');
+    const clientInquiry = (await signedIn.json()).inquiry;
+    assert.equal(clientInquiry.contact_name, 'Grace B Hopper');
+    assert.equal(clientInquiry.company, 'Lab X');
     assert.equal(db.prepare("SELECT company FROM customers WHERE email='client@example.com'").get().company, 'Navy', 'the account keeps its company');
+    const portal = async () => (await fetch(base + '/api/portal', { headers: { Cookie: cookie } })).json();
+    assert.deepEqual((await portal()).orders, []);
+    assert.equal((await portal()).inquiries[0].id, clientInquiry.id);
+
     const staff = addCustomer(db, 'staff@example.com', 'staff-password-123', 'Staff', 'HEM');
     db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
     const staffLogin = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'staff@example.com', password: 'staff-password-123' }) });
     const staffCookie = staffLogin.headers.get('set-cookie').split(';')[0];
     const adminPost = (path, body) => fetch(base + '/api/admin/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: staffCookie }, body: JSON.stringify(body) });
-    const mine = async () => (await (await fetch(base + '/api/portal', { headers: { Cookie: cookie } })).json()).orders.find(o => o.id === signedOrder.id);
+    const listed = await (await fetch(base + '/api/admin/inquiries', { headers: { Cookie: staffCookie } })).json();
+    assert.equal(listed.total, 3);
+
+    // The agreed service and price turn the inquiry into a confirmed order holding the inquiry details.
+    for (const invalid of [{ service: 'unknown' }, { quantity: 0 }, { totalUsd: -1 }, { totalUsd: '5' }]) {
+      assert.equal((await adminPost(`inquiries/${clientInquiry.id}/order`, { service: 'eds', quantity: 2, totalUsd: 900, ...invalid })).status, 400, JSON.stringify(invalid));
+    }
+    const converted = await adminPost(`inquiries/${clientInquiry.id}/order`, { service: 'eds', quantity: 2, totalUsd: 900 });
+    assert.equal(converted.status, 201);
+    const { orderId } = await converted.json();
+    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/order`, { service: 'eds', quantity: 2, totalUsd: 900 })).status, 409, 'an inquiry becomes one order');
+    const after = await portal();
+    const order = after.orders.find(entry => entry.id === orderId);
+    assert.equal(order.status, 'Confirmed - awaiting payment');
+    assert.equal(order.quoted_total, 900);
+    assert.equal(order.items[0].name, 'Micro Chemical Analysis (EDS)');
+    assert.equal(order.items[0].quantity, 2);
+    assert.match(order.notes, new RegExp(`^From project inquiry ${clientInquiry.id} .*\\nCompany: Lab X\\nPreferred contact method: Email\\n\\nSample: metal tube`));
+    assert.deepEqual({ status: after.inquiries[0].status, order_id: after.inquiries[0].order_id }, { status: 'Ordered', order_id: orderId });
+    assert.equal((await adminPost(`inquiries/${sent.id}/status`, { status: 'Closed' })).status, 200);
+    assert.equal((await adminPost(`inquiries/${clientInquiry.id}/status`, { status: 'Open' })).status, 409, 'an ordered inquiry stays ordered');
+
+    // A service request is an order from the start; its one client-facing price is set before confirmation.
+    const request = await clientPost({ requestId: randomUUID(), service: 'eds', quantity: 1, email: 'client@example.com', contactMethod: 'email', notes: 'EDS on a weld cross-section' });
+    assert.equal(request.status, 201);
+    const requested = (await request.json()).order;
+    const mine = async () => (await portal()).orders.find(o => o.id === requested.id);
     assert.equal((await mine()).quoted_total, null, 'no price before the lab confirms');
-    assert.equal((await adminPost(`orders/${signedOrder.id}/price`, { totalUsd: -1 })).status, 400);
-    assert.equal((await adminPost(`orders/${signedOrder.id}/price`, { totalUsd: 1234.5 })).status, 200);
+    assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: -1 })).status, 400);
+    assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: 1234.5 })).status, 200);
     assert.equal((await mine()).quoted_total, null);
-    assert.equal((await adminPost(`orders/${signedOrder.id}/status`, { status: 'Confirmed - awaiting payment' })).status, 200);
+    assert.equal((await adminPost(`orders/${requested.id}/status`, { status: 'Confirmed - awaiting payment' })).status, 200);
     assert.equal((await mine()).quoted_total, 1234.5);
-    assert.equal((await adminPost(`orders/${signedOrder.id}/price`, { totalUsd: 1 })).status, 409, 'confirmation fixes the price');
+    assert.equal((await adminPost(`orders/${requested.id}/price`, { totalUsd: 1 })).status, 409, 'confirmation fixes the price');
   } finally {
     await new Promise(resolve => server.close(resolve));
     db.close();

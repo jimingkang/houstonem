@@ -228,7 +228,7 @@ export class QuoteForm {
       const response = await fetch('/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...details, ...account, requestId: this.request.id }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to send your inquiry.');
-      this.receipt.set(result.order);
+      this.receipt.set(result.inquiry ?? result.order);
       this.account.set(result.account ?? null);
       if (result.account) { this.newVisitor.set(false); this.signedIn.set(true); this.accountCreated.emit(); }
       this.password = '';

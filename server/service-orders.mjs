@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { SERVICES } from '../src/app/data/site.data.ts';
 import { MAX_QUOTE_SAMPLES, SERVICE_PRICING } from '../src/app/data/service-pricing.ts';
 import { transaction } from './transactions.mjs';
-import { customerOrders } from './orders.mjs';
+import { customerInquiries, customerOrders } from './orders.mjs';
 
 const derive = promisify(scrypt);
 const EMAIL_TAKEN = 'An account already uses this email. Sign in to the Client Portal to send your inquiry.';
@@ -80,13 +80,16 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
   }
   const requestHash = createHash('sha256').update(JSON.stringify({ service: service?.slug ?? null, quantity, email, notes })).digest('hex');
   const cents = general ? 0 : price.startingUsd * 100;
+  // A request without a service is a project inquiry, kept apart from orders until the lab
+  // agrees the service and price and turns it into an order.
+  const table = general ? 'inquiries' : 'orders';
   let result;
   try {
     result = await transaction(db, async tx => {
       let customerId = user?.id;
       if (account && !account.createAccount) {
         // A retried request without an account reuses the contact record it created.
-        const earlier = await tx.prepare(`SELECT o.id,o.customer_id FROM orders o JOIN customers c ON c.id=o.customer_id
+        const earlier = await tx.prepare(`SELECT o.id,o.customer_id FROM ${table} o JOIN customers c ON c.id=o.customer_id
           WHERE o.request_id=? AND o.request_hash=? AND c.email LIKE 'inquiry-%@inquiry.invalid'`).get(requestId, requestHash);
         if (earlier) return { id: earlier.id, customerId: earlier.customer_id, status: 200 };
       }
@@ -96,6 +99,15 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
           .get(account.email, account.name, account.company, account.salt, account.passwordHash);
         customerId = Number(created.id);
         if (account.createAccount) await startSession(customerId, tx);
+      }
+      if (general) {
+        const proposedId = 'INQ-' + randomUUID();
+        const inserted = await tx.prepare(`INSERT INTO inquiries(id,customer_id,request_id,request_hash,contact_name,contact_email,company,phone,contact_method,project,created_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(customer_id,request_id) DO NOTHING RETURNING id`)
+          .get(proposedId,customerId,requestId,requestHash,account ? account.name : (name || user.name),email,account ? account.company : (company || user.company || ''),phone,contactMethod,project,new Date().toISOString());
+        if (inserted) return { id: proposedId, customerId, status: 201 };
+        const existing = await tx.prepare('SELECT id,request_hash FROM inquiries WHERE customer_id=? AND request_id=?').get(customerId,requestId);
+        return existing?.request_hash === requestHash ? { id: existing.id, customerId, status: 200 } : { status: 409 };
       }
       const proposedId = 'HEM-' + randomUUID();
       const inserted = await tx.prepare(`INSERT INTO orders(id,customer_id,request_id,request_hash,subtotal_cents,shipping_name,shipping_email,shipping_address,notes,created_at)
@@ -117,6 +129,6 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
   }
   if (result.status === 'email-taken') return json(409, { error: EMAIL_TAKEN });
   if (result.status === 409) return json(409,{error:'This order reference has already been used.'});
-  const order = (await customerOrders(db,result.customerId,result.id))[0];
-  return json(result.status, account?.createAccount ? { order, account: { email: account.email, name: account.name, company: account.company } } : { order });
+  const created = general ? { inquiry: (await customerInquiries(db,result.customerId,result.id))[0] } : { order: (await customerOrders(db,result.customerId,result.id))[0] };
+  return json(result.status, account?.createAccount ? { ...created, account: { email: account.email, name: account.name, company: account.company } } : created);
 }

@@ -17,6 +17,12 @@ export const ORDER_SCHEMA = `CREATE TABLE IF NOT EXISTS products(
     CREATE TABLE IF NOT EXISTS order_files(
     id INTEGER PRIMARY KEY,order_id TEXT NOT NULL REFERENCES orders(id),uploaded_by TEXT NOT NULL CHECK(uploaded_by IN ('customer','lab')),
     filename TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,content BLOB NOT NULL,created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS inquiries(
+    id TEXT PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES customers(id),request_id TEXT NOT NULL,request_hash TEXT NOT NULL,
+    contact_name TEXT NOT NULL,contact_email TEXT NOT NULL,company TEXT NOT NULL,phone TEXT NOT NULL,contact_method TEXT NOT NULL,
+    project TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Open',order_id TEXT REFERENCES orders(id),created_at TEXT NOT NULL,
+    UNIQUE(customer_id,request_id));
+    CREATE INDEX IF NOT EXISTS inquiries_customer ON inquiries(customer_id,created_at);
     CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id,created_at);
     CREATE INDEX IF NOT EXISTS order_files_order ON order_files(order_id);`;
 export function initializeOrders(db) { db.exec(ORDER_SCHEMA); }
@@ -67,4 +73,23 @@ export async function updateOrderStatus(db,id,next) {
     }
     await tx.prepare('UPDATE orders SET status=? WHERE id=?').run(next,id);
   });
+}
+
+// Project inquiries are not orders: the lab discusses the project and price first, then turns the
+// inquiry into an order that carries the inquiry details and the agreed service.
+export const INQUIRY_COLUMNS = 'id,status,contact_name,contact_email,company,phone,contact_method,project,order_id,created_at';
+export function customerInquiries(db, customerId, inquiryId = null) {
+  const select = `SELECT ${INQUIRY_COLUMNS} FROM inquiries WHERE customer_id=?`;
+  return inquiryId === null ? db.prepare(select + ' ORDER BY created_at DESC').all(customerId) : db.prepare(select + ' AND id=?').all(customerId, inquiryId);
+}
+
+/** The inquiry, written out as the notes of the order made from it. */
+export function inquiryNotes(inquiry) {
+  const header = [
+    `From project inquiry ${inquiry.id} (${String(inquiry.created_at).slice(0, 10)})`,
+    inquiry.company && `Company: ${inquiry.company}`,
+    inquiry.contact_method && `Preferred contact method: ${inquiry.contact_method === 'phone' ? 'Phone' : 'Email'}`,
+    inquiry.phone && `Phone: ${inquiry.phone}`,
+  ].filter(Boolean);
+  return `${header.join('\n')}\n\n${inquiry.project}`;
 }

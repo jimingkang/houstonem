@@ -2,7 +2,8 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { formatUsd } from '../../data/service-pricing';
+import { formatUsd, MAX_QUOTE_SAMPLES, SERVICE_PRICING } from '../../data/service-pricing';
+import { SERVICES } from '../../data/site.data';
 
 type Customer = { id: number; name: string; email: string; company: string; isAdmin: boolean; portalAccount: boolean; order_count: number };
 type Order = {
@@ -12,11 +13,14 @@ type Order = {
   files?: { id: number; filename: string; size: number; uploaded_by: string; created_at: string }[];
 };
 
+type Inquiry = { id: string; customer_id: number; status: string; contact_name: string; contact_email: string; company: string; phone: string; contact_method: string; project: string; order_id: string | null; created_at: string };
+
 type CustomerProfile = {
   customer: Customer;
   subscriptions: { id:number; service:string; plan:string; status:string; renewal_date:string|null }[];
   reports: { id:number; title:string; sample_id:string; analysis:string; status:string; issued_at:string|null; has_file:number }[];
   orders: Pick<Order, 'id'|'status'|'created_at'|'subtotal_cents'|'items'>[];
+  inquiries?: Pick<Inquiry, 'id'|'status'|'project'|'order_id'|'created_at'>[];
 };
 
 @Component({
@@ -34,14 +38,15 @@ type CustomerProfile = {
       } @else {
         <nav aria-label="Administration sections" class="switcher">
           <button type="button" [attr.aria-pressed]="view() === 'customers'" (click)="switchTo('customers')">Customers</button>
-          <button type="button" [attr.aria-pressed]="view() === 'orders'" (click)="switchTo('orders')">Orders</button>
+          <button type="button" [attr.aria-pressed]="view() === 'inquiries'" (click)="switchTo('inquiries')">Inquiries</button>
+          <button type="button" [attr.aria-pressed]="view() === 'orders'" (click)="switchTo('orders')">Services</button>
         </nav>
         @if (!profileCustomer()) { <form class="search" (ngSubmit)="search()">
-          <label><span class="sr-only">Search {{ view() }}</span><input name="query" type="search" [(ngModel)]="query" maxlength="120" [placeholder]="view() === 'customers' ? 'Search by name, email or company' : 'Search by order ID, contact or status'"></label>
+          <label><span class="sr-only">Search {{ view() }}</span><input name="query" type="search" [(ngModel)]="query" maxlength="120" [placeholder]="view() === 'customers' ? 'Search by name, email or company' : view() === 'inquiries' ? 'Search by inquiry ID, contact, status or project' : 'Search by service ID, contact or status'"></label>
           <button type="submit" class="btn btn-primary">Search</button>
         </form> }
         @if (customerFilter(); as customer) {
-          <p class="filter">Orders for {{ customer.name }} (#{{ customer.id }}) <button type="button" class="text-link" (click)="switchTo('orders')">Clear customer filter</button></p>
+          <p class="filter">Services for {{ customer.name }} (#{{ customer.id }}) <button type="button" class="text-link" (click)="switchTo('orders')">Clear customer filter</button></p>
         }
         @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
         @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
@@ -53,19 +58,6 @@ type CustomerProfile = {
             <p>{{ record.customer.portalAccount ? record.customer.email : 'Quote request only · no portal account' }} @if (record.customer.company) { · {{ record.customer.company }} }</p>
           </div>
           <div class="record-grid">
-            <section class="card"><h2>Subscriptions ({{ record.subscriptions.length }})</h2>
-              <details class="manage"><summary>Add subscription</summary>
-                <form #subscriptionForm="ngForm" (ngSubmit)="addSubscription(record.customer.id, subscriptionForm)">
-                  <label>Service<input name="service" ngModel required maxlength="120"></label>
-                  <label>Plan<input name="plan" ngModel required maxlength="120"></label>
-                  <label>Renewal date (optional)<input name="renewal_date" type="date" ngModel></label>
-                  <button type="submit" class="btn btn-primary" [disabled]="subscriptionForm.invalid || saving()">Add subscription</button>
-                </form>
-              </details>
-              @for (subscription of record.subscriptions; track subscription.id) {
-                <article class="record-row"><strong>{{ subscription.service }}</strong><p>{{ subscription.plan }} · {{ subscription.status }}</p><small>Renewal: {{ subscription.renewal_date || '—' }}</small></article>
-              } @empty { <p>No subscriptions.</p> }
-            </section>
             <section class="card"><h2>Reports ({{ record.reports.length }})</h2>
               <details class="manage"><summary>Upload report</summary>
                 <form #reportForm="ngForm" (ngSubmit)="uploadReport(record.customer.id, reportForm, reportFile)">
@@ -83,25 +75,55 @@ type CustomerProfile = {
                 </article>
               } @empty { <p>No reports.</p> }
             </section>
-            <section class="card"><h2>Orders ({{ record.orders.length }})</h2>
+            <section class="card"><h2>Inquiries ({{ record.inquiries?.length ?? 0 }})</h2>
+              @for (inquiry of record.inquiries ?? []; track inquiry.id) {
+                <article class="record-row"><strong>{{ inquiry.status }}</strong><small>{{ inquiry.id }} · {{ inquiry.created_at.slice(0, 10) }}</small><p class="notes">{{ inquiry.project }}</p></article>
+              } @empty { <p>No inquiries.</p> }
+              @if (record.inquiries?.length) { <button type="button" class="text-link" (click)="switchTo('inquiries')">Open inquiries ↗</button> }
+            </section>
+            <section class="card"><h2>Services ({{ record.orders.length }})</h2>
               @for (order of record.orders; track order.id) {
                 <article class="record-row"><strong>{{ order.status }} · {{ money(order.subtotal_cents / 100) }} USD</strong><small>{{ order.id }} · {{ order.created_at.slice(0, 10) }}</small>
                   <ul>@for (item of order.items; track $index) { <li>{{ item.name }} × {{ item.quantity }}</li> }</ul>
                   <ng-container [ngTemplateOutlet]="orderStatus" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container>
                 </article>
-              } @empty { <p>No orders.</p> }
-              @if (record.orders.length) { <button type="button" class="text-link" (click)="showOrders(record.customer)">View order details ↗</button> }
+              } @empty { <p>No services.</p> }
+              @if (record.orders.length) { <button type="button" class="text-link" (click)="showOrders(record.customer)">View service details ↗</button> }
             </section>
           </div>
         } @else {
-          <p class="meta" role="status">{{ total() }} {{ view() }} found</p>
+          <p class="meta" role="status">{{ total() }} {{ view() === 'orders' ? 'services' : view() }} found</p>
           @if (view() === 'customers') {
             <div class="table-scroll"><table>
-              <thead><tr><th scope="col">Customer</th><th scope="col">Account email</th><th scope="col">Company</th><th scope="col">Type</th><th scope="col">Orders</th></tr></thead>
+              <thead><tr><th scope="col">Customer</th><th scope="col">Account email</th><th scope="col">Company</th><th scope="col">Type</th><th scope="col">Services</th></tr></thead>
               <tbody>@for (customer of customers(); track customer.id) {
                 <tr><td><button type="button" class="text-link" (click)="openCustomer(customer)" [attr.aria-label]="'View customer record for ' + customer.name">{{ customer.name }}</button><small>#{{ customer.id }}</small></td><td>{{ customer.portalAccount ? customer.email : 'No portal account' }}</td><td>{{ customer.company || '—' }}</td><td>{{ customer.isAdmin ? 'Administrator' : customer.portalAccount ? 'Client' : 'Quote contact' }}</td><td><button class="text-link" type="button" (click)="showOrders(customer)">{{ customer.order_count }} <span class="sr-only">orders for {{ customer.name }}</span>↗</button></td></tr>
               } @empty { <tr><td colspan="5">No matching customers.</td></tr> }</tbody>
             </table></div>
+          } @else if (view() === 'inquiries') {
+            @for (inquiry of inquiries(); track inquiry.id) {
+              <details class="order">
+                <summary><span><strong>{{ inquiry.contact_name }}</strong><small>Project inquiry · {{ inquiry.id }}</small></span><span>{{ inquiry.status }}<small>{{ inquiry.created_at.slice(0, 10) }}</small></span></summary>
+                <div class="details">
+                  <dl><div><dt>Contact</dt><dd>{{ inquiry.contact_name }} · <a [href]="'mailto:' + inquiry.contact_email">{{ inquiry.contact_email }}</a>@if (inquiry.company) { · {{ inquiry.company }} }</dd></div>
+                  <div><dt>Preferred contact</dt><dd><strong>{{ inquiry.contact_method === 'phone' ? 'Phone' : inquiry.contact_method === 'email' ? 'Email' : 'Not stated' }}</strong>@if (inquiry.phone) { · <a [href]="'tel:' + inquiry.phone">{{ inquiry.phone }}</a> }</dd></div>
+                  <div><dt>Project</dt><dd class="notes">{{ inquiry.project }}</dd></div>
+                  @if (inquiry.order_id) { <div><dt>Order</dt><dd>{{ inquiry.order_id }}</dd></div> }</dl>
+                  @if (inquiry.status === 'Open') {
+                    <form class="status-form" #convert="ngForm" (ngSubmit)="createOrder(inquiry.id, convert)">
+                      <h2>Add the agreed service as an order</h2>
+                      <label>Service<select name="service" ngModel required>@for (service of services; track service.slug) { <option [value]="service.slug">{{ service.title }}</option> }</select></label>
+                      <label>Quantity<input name="quantity" type="number" min="1" [max]="maxSamples" step="1" [ngModel]="1" required></label>
+                      <label>Agreed price (USD)<input name="totalUsd" type="number" min="0" max="1000000" step="0.01" ngModel required></label>
+                      <button type="submit" class="btn btn-primary" [disabled]="convert.invalid || saving()">Create order</button>
+                    </form>
+                    <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="setInquiryStatus(inquiry.id, 'Closed')">Close without an order</button>
+                  } @else if (inquiry.status === 'Closed') {
+                    <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="setInquiryStatus(inquiry.id, 'Open')">Reopen</button>
+                  }
+                </div>
+              </details>
+            } @empty { <p>No matching inquiries.</p> }
           } @else {
             @for (order of orders(); track order.id) {
               <details class="order">
@@ -116,7 +138,7 @@ type CustomerProfile = {
                   <ng-container [ngTemplateOutlet]="orderStatus" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container>
                 </div>
               </details>
-            } @empty { <p>No matching orders.</p> }
+            } @empty { <p>No matching services.</p> }
           }
           @if (pages() > 1) {
             <div class="pagination"><button type="button" class="btn btn-outline" [disabled]="page() <= 1" (click)="load(page() - 1)">Previous</button><span>Page {{ page() }} of {{ pages() }}</span><button type="button" class="btn btn-outline" [disabled]="page() >= pages()" (click)="load(page() + 1)">Next</button></div>
@@ -169,12 +191,15 @@ export class AdminPage implements OnInit {
   protected readonly signingOut = signal(false);
   protected readonly profileCustomer = signal<Customer | null>(null);
   protected readonly profile = signal<CustomerProfile | null>(null);
-  protected readonly view = signal<'customers' | 'orders'>('customers');
+  protected readonly view = signal<'customers' | 'inquiries' | 'orders'>('customers');
   protected readonly access = signal<'pending' | 'allowed' | 'anonymous' | 'forbidden'>('pending');
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly customers = signal<Customer[]>([]);
   protected readonly orders = signal<Order[]>([]);
+  protected readonly inquiries = signal<Inquiry[]>([]);
+  protected readonly services = SERVICES.filter(service => SERVICE_PRICING[service.slug]);
+  protected readonly maxSamples = MAX_QUOTE_SAMPLES;
   protected readonly customerFilter = signal<Customer | null>(null);
   protected readonly total = signal(0);
   protected readonly page = signal(1);
@@ -186,7 +211,7 @@ export class AdminPage implements OnInit {
 
   ngOnInit() { void this.load(1); }
 
-  protected switchTo(view: 'customers' | 'orders') {
+  protected switchTo(view: 'customers' | 'inquiries' | 'orders') {
     this.profileCustomer.set(null);
     this.profile.set(null);
     this.actionError.set('');
@@ -237,11 +262,6 @@ export class AdminPage implements OnInit {
     return [];
   }
 
-  protected async addSubscription(customerId: number, form: NgForm) {
-    if (form.invalid) return;
-    if (await this.save('customers/' + customerId + '/subscriptions', form.value, 'Subscription added.')) form.resetForm();
-  }
-
   protected async uploadReport(customerId: number, form: NgForm, input: HTMLInputElement) {
     const file = input.files?.[0];
     if (form.invalid || !file) return;
@@ -264,6 +284,16 @@ export class AdminPage implements OnInit {
     const totalUsd = Number(value);
     if (value === '' || !Number.isFinite(totalUsd) || totalUsd < 0) return;
     await this.save('orders/' + encodeURIComponent(orderId) + '/price', { totalUsd }, 'Price saved. The client sees it once you confirm the order.');
+  }
+
+  protected async createOrder(inquiryId: string, form: NgForm) {
+    if (form.invalid) return;
+    const { service, quantity, totalUsd } = form.value;
+    await this.save('inquiries/' + encodeURIComponent(inquiryId) + '/order', { service, quantity: Number(quantity), totalUsd: Number(totalUsd) }, 'Order created. The client sees it with the agreed price.');
+  }
+
+  protected async setInquiryStatus(inquiryId: string, status: 'Open' | 'Closed') {
+    await this.save('inquiries/' + encodeURIComponent(inquiryId) + '/status', { status }, status === 'Closed' ? 'Inquiry closed.' : 'Inquiry reopened.');
   }
 
   protected async changeStatus(orderId: string, status: string) {
@@ -308,6 +338,7 @@ export class AdminPage implements OnInit {
     this.error.set('');
     this.customers.set([]);
     this.orders.set([]);
+    this.inquiries.set([]);
     this.profile.set(null);
     this.fileChosen.set(false);
     try {
@@ -326,6 +357,7 @@ export class AdminPage implements OnInit {
       if (profileCustomer) { this.profile.set(result); return; }
       this.customers.set(result.customers || []);
       this.orders.set(result.orders || []);
+      this.inquiries.set(result.inquiries || []);
       this.total.set(result.total);
       this.page.set(result.page);
       this.pages.set(Math.max(1, Math.ceil(result.total / result.pageSize)));
