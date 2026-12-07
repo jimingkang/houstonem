@@ -4,13 +4,14 @@ import { RouterLink } from '@angular/router';
 import { INDUSTRIES, SERVICES } from '../../data/site.data';
 import { PageHeader } from '../../shared/page-header';
 import { QuoteDialog } from '../../shared/quote-dialog';
+import { GetStarted } from '../../shared/get-started';
 import { CtaBand } from '../../shared/cta-band';
 
 const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.title]));
 
 @Component({
   selector: 'app-industries-page',
-  imports: [NgOptimizedImage, RouterLink, PageHeader, QuoteDialog, CtaBand],
+  imports: [NgOptimizedImage, RouterLink, PageHeader, QuoteDialog, CtaBand, GetStarted],
   template: `
     <app-page-header
       eyebrow="Industries we serve"
@@ -53,6 +54,7 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
     </section>
 
     <app-quote-dialog #quote />
+    <app-get-started />
     <app-cta-band />
   `,
   styles: `

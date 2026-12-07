@@ -2,12 +2,14 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HomeHero } from './home-hero';
 import { LabCarousel } from './lab-carousel';
+import { GetStarted } from '../../shared/get-started';
 
 @Component({
   selector: 'app-home-page',
-  imports: [HomeHero, LabCarousel, RouterLink],
+  imports: [HomeHero, LabCarousel, RouterLink, GetStarted],
   template: `
     <app-home-hero />
+    <app-get-started />
     <section class="proof"><div class="container proof-grid"><div><strong>40+</strong><span>Years of metallurgy<br>& materials expertise</span></div><div><strong>1–5 days</strong><span>Typical turnaround<br>for most analyses</span></div><div><strong>Live</strong><span>Remote SEM viewing<br>from wherever you work</span></div><div><strong>Ph.D.</strong><span>Expert-led analysis<br>and clear interpretation</span></div></div></section>
     <section class="section capabilities" id="capabilities"><div class="container">
       <div class="section-head"><div><span class="eyebrow">OUR CAPABILITIES</span><h2>The right tools.<br>The answers you need.</h2></div><div><p>From an unexpected failure to an unknown particle, we are here to find the story your material is telling.</p><a class="text-link" routerLink="/services">View all services <span>↗</span></a></div></div>

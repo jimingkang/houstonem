@@ -49,19 +49,21 @@ import { BrandMark } from '../shared/brand-mark';
                   routerLinkActive="active"
                   [routerLinkActiveOptions]="{ exact: item.link === '/' }"
                   ariaCurrentWhenActive="page"
-                  [class.nav-strong]="item.link === '/contact'"
                   >{{ item.label }}</a
                 >
               </li>
             }
+            <li><a class="portal-link" routerLink="/portal" routerLinkActive="active" ariaCurrentWhenActive="page">Client Portal ↗</a></li>
           </ul>
-          <a class="portal-link" routerLink="/portal" routerLinkActive="active">Client Portal ↗</a>
+          <a class="btn contact-btn" routerLink="/contact" routerLinkActive="is-current" ariaCurrentWhenActive="page">Contact</a>
         </nav>
       </div>
     </header>
   `,
   styles: `
-    .portal-link { font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+    .nav ul a.portal-link { font-weight: 600; color: var(--ink); }
+    .contact-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.6rem 1.3rem; background: var(--deep); color: #fff; border: 1px solid var(--deep); border-radius: var(--radius, 4px); font-size: 0.8125rem; font-weight: 600; text-decoration: none; white-space: nowrap; width: fit-content; }
+    .contact-btn:hover, .contact-btn:focus-visible, .contact-btn.is-current { background: var(--primary); border-color: var(--primary); color: #fff; }
     .utility {
       background: var(--ink);
       color: color-mix(in srgb, var(--on-ink) 78%, var(--ink));
@@ -243,10 +245,6 @@ import { BrandMark } from '../shared/brand-mark';
       font-weight: 500;
       text-decoration: none;
     }
-    .nav ul a.nav-strong {
-      font-weight: 700;
-      color: var(--ink);
-    }
     .nav ul a.active {
       color: var(--primary);
     }
@@ -300,7 +298,8 @@ export class SiteHeader {
   // About, SEM/EDX and Micro FT-IR stay reachable from the footer and page links,
   // but are left out of the header tabs.
   private static readonly HIDDEN = new Set(['/about', '/sem-edx', '/micro-ftir']);
-  protected readonly nav = NAV.filter(item => !SiteHeader.HIDDEN.has(item.link));
+  // Contact is the button after Client Portal, so it is left out of the list.
+  protected readonly nav = NAV.filter(item => !SiteHeader.HIDDEN.has(item.link) && item.link !== '/contact');
   protected readonly contact = CONTACT;
   protected readonly open = signal(false);
 
