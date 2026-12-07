@@ -116,9 +116,11 @@ import { BrandMark } from '../shared/brand-mark';
       min-height: 5.5rem;
     }
     .brand {
+      --mark-size: 3rem;
       display: flex;
       align-items: center;
       gap: 0.75rem;
+      min-width: 0;
       text-decoration: none;
     }
     .brand-text {
@@ -127,8 +129,10 @@ import { BrandMark } from '../shared/brand-mark';
       line-height: 1.2;
     }
     .brand-text strong {
-      font-size: 0.9375rem;
+      font-size: 20px;
       font-weight: 600;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
     }
     .brand {
       min-width: 0;
@@ -137,6 +141,7 @@ import { BrandMark } from '../shared/brand-mark';
       min-width: 0;
     }
     .brand-text .mono {
+      margin-top: 0.25rem;
       font-size: 0.6875rem;
       color: var(--muted);
       letter-spacing: 0.02em;
@@ -146,11 +151,35 @@ import { BrandMark } from '../shared/brand-mark';
     }
     @media (max-width: 479px) {
       .brand-text strong {
-        font-size: 0.875rem;
+        font-size: 18px;
       }
       .brand-text .mono {
         font-size: 0.625rem;
         max-width: 13.5rem;
+      }
+    }
+    @media (max-width: 359px) {
+      .brand {
+        --mark-size: 2.5rem;
+        gap: 0.5rem;
+      }
+      .brand-text strong {
+        font-size: 18px;
+      }
+      .brand-text .mono {
+        font-size: 0.625rem;
+      }
+    }
+    @media (min-width: 640px) {
+      .brand {
+        --mark-size: 3.75rem;
+        gap: 1rem;
+      }
+      .brand-text strong {
+        font-size: 25px;
+      }
+      .brand-text .mono {
+        font-size: 0.8125rem;
       }
     }
 
@@ -243,6 +272,7 @@ import { BrandMark } from '../shared/brand-mark';
         border: 0;
         font-size: 0.8125rem;
         color: var(--muted);
+        white-space: nowrap;
       }
       .nav ul a:hover {
         color: var(--ink);
