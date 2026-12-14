@@ -68,8 +68,8 @@ export type ContactMethod = 'email' | 'phone';
           @if (submitted() && !contactMethod()) { <small class="field-error">Choose Email or Phone.</small> }
         </fieldset>
         @if (presetLine(); as preset) { <p class="note">Service: {{ preset }}</p> }
-        <label><span>Tell us about your project <span class="req" aria-hidden="true">*</span></span>
-          <textarea name="project" rows="6" maxlength="1400" required [attr.aria-invalid]="projectProblem() ? true : null" [ngModel]="project()" (ngModelChange)="project.set($event)" [disabled]="busy()" [placeholder]="projectExample"></textarea>
+        <label><span>Tell us about your project <span class="req" aria-hidden="true">*</span> <span class="optional">(press Space in the empty box to start from the example)</span></span>
+          <textarea name="project" rows="6" maxlength="1400" required [attr.aria-invalid]="projectProblem() ? true : null" [ngModel]="project()" (ngModelChange)="project.set($event)" [disabled]="busy()" [placeholder]="projectExample" (keydown)="useExample($event)"></textarea>
           @if (projectProblem(); as problem) { <small class="field-error">{{ problem }}</small> }
         </label>
         @if (newVisitor()) {
@@ -166,6 +166,19 @@ export class QuoteForm {
   ngOnInit() {
     const service = this.presetService();
     if (service) this.prefill({ service, samples: this.presetSamples() });
+  }
+
+  /** Space in the empty project box fills in the example as editable text, ready to adapt. */
+  protected useExample(event: KeyboardEvent) {
+    if (event.key !== ' ' || event.isComposing || this.project() !== '') return;
+    event.preventDefault();
+    const box = event.target as HTMLTextAreaElement;
+    const template = PROJECT_EXAMPLE.split('\n').slice(1).join('\n');
+    this.project.set(template);
+    box.value = template;
+    // Select the first answer (after "Sample: ") so typing replaces it.
+    const start = template.indexOf(': ') + 2;
+    box.setSelectionRange(start, template.indexOf('\n'));
   }
 
   protected show(field: NgModel) { return !!field.invalid && (!!field.touched || this.submitted()); }
