@@ -46,6 +46,7 @@ export const routes: Routes = [
     path: 'capabilities/:slug',
     loadComponent: () => import('./pages/capabilities/capability-detail').then((m) => m.CapabilityDetailPage),
   },
+  { path: 'outreach', title: 'Outreach' + suffix, loadComponent: () => import('./pages/outreach/outreach').then((m) => m.OutreachPage) },
   {
     path: 'industries',
     title: 'Industries' + suffix,

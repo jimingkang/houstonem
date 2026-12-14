@@ -243,13 +243,6 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   },
 ];
 
-/** Shown on the index after the categories. */
-export const CAPABILITY_OUTREACH = {
-  name: 'Outreach',
-  description: 'HEM’s education and community activities.',
-  draft: 'Outreach content to come: add the programs, talks, school visits or student projects HEM wants to show here.',
-};
-
 /**
  * Which Customer Voice quote (index into CUSTOMER_VOICE) each capability page shows.
  * Quotes are matched to the field where one fits (metallurgy, rubber, pipe, reservoir);

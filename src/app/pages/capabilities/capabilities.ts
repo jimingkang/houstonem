@@ -1,6 +1,6 @@
 import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CAPABILITY_CATEGORIES, CAPABILITY_OUTREACH } from '../../data/capabilities';
+import { CAPABILITY_CATEGORIES } from '../../data/capabilities';
 import { CAPABILITY_DETAILS } from '../../data/capability-details';
 import { CtaBand } from '../../shared/cta-band';
 
@@ -60,15 +60,6 @@ import { CtaBand } from '../../shared/cta-band';
           <p class="empty">No technique matches “{{ query() }}”. <button type="button" class="link" (click)="query.set('')">Show all</button></p>
         }
 
-        @if (!query()) {
-          <section class="group" id="outreach" aria-labelledby="outreach-title">
-            <header>
-              <h2 id="outreach-title">{{ outreach.name }}</h2>
-              <p>{{ outreach.description }}</p>
-            </header>
-            <p class="draft">[Draft: confirm] {{ outreach.draft }}</p>
-          </section>
-        }
       </div>
     </div>
 
@@ -114,7 +105,6 @@ import { CtaBand } from '../../shared/cta-band';
 })
 export class CapabilitiesPage {
   protected readonly categories = CAPABILITY_CATEGORIES;
-  protected readonly outreach = CAPABILITY_OUTREACH;
   protected readonly details = CAPABILITY_DETAILS;
   protected readonly total = CAPABILITY_CATEGORIES.reduce((n, c) => n + c.items.length, 0);
   protected readonly query = signal('');
