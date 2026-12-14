@@ -15,7 +15,7 @@ import { createChatHandler } from './chat.mjs';
 import { customerInquiries, customerOrders, migrateInquiryOrders } from './orders.mjs';
 import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
-import { adminOrderFilesPath, orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
+import { adminOrderFilesPath, orderFilesPath, uploadOrderFiles, sendInquiryFile, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
 import { attachment, reportCount, reportFilesPath, reportTree } from './report-files.mjs';
 import { createFeedbackHandler, publicFeedback } from './feedback.mjs';
@@ -66,7 +66,9 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         if (origin && !allowed.includes(origin)) return json(403,{error:'Invalid request origin.'});
         const media = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
         const requiredMedia = reportUploadPath.test(path) || reportFilesPath.test(path) || orderFilesPath.test(path) || adminOrderFilesPath.test(path) ? 'multipart/form-data' : 'application/json';
-        if (media !== requiredMedia) return json(415,{error:'Expected ' + requiredMedia + '.'});
+        // An inquiry with attachments arrives as multipart (payload JSON + files); without them as JSON.
+        const inquiryUpload = path === '/api/service-orders' && media === 'multipart/form-data';
+        if (media !== requiredMedia && !inquiryUpload) return json(415,{error:'Expected ' + requiredMedia + '.'});
       }
       const token = /(?:^|;\s*)hem_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
       const user = builtInAdmin.verify(token) || token && await db.prepare('SELECT c.id,c.email,c.name,c.company,EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin" FROM sessions s JOIN customers c ON c.id=s.customer_id WHERE s.token_hash=? AND s.expires>?').get(hash(token),Date.now());
@@ -109,6 +111,7 @@ export function createPortalServer(db = openDatabase(), options = {}) {
       if (path === '/api/reports/files' && req.method === 'GET') return json(200,await reportTree(db,user.id,{client:true}));
       if (orderFilesPath.test(path) && req.method === 'POST') return await uploadOrderFiles(req,json,db,user,path);
       if (req.method === 'GET' && await sendOrderFile(res,json,db,path,user.id)) return;
+      if (req.method === 'GET' && await sendInquiryFile(res,json,db,path,user.id)) return;
       const match = /^\/api\/reports\/(\d+)\/download$/.exec(path);
       if (match && req.method === 'GET') {
         const report = await db.prepare("SELECT * FROM reports WHERE id=? AND customer_id=? AND status='Ready' AND content IS NOT NULL").get(Number(match[1]),user.id);

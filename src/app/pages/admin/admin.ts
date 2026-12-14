@@ -15,7 +15,8 @@ type Order = {
   files?: { id: number; filename: string; size: number; uploaded_by: string; created_at: string }[];
 };
 
-type Inquiry = { id: string; customer_id: number; status: string; contact_name: string; contact_email: string; company: string; phone: string; contact_method: string; project: string; order_id: string | null; created_at: string };
+type Inquiry = { id: string; customer_id: number; status: string; contact_name: string; contact_email: string; company: string; phone: string; contact_method: string; project: string; order_id: string | null; created_at: string; files?: InquiryFile[] };
+type InquiryFile = { id: number; filename: string; size: number; created_at: string };
 
 type Feedback = { id: number; name: string; company: string; email: string; rating: number; comments: string; created_at: string; allow_public: boolean; published: boolean };
 
@@ -24,7 +25,7 @@ type CustomerProfile = {
   subscriptions: { id:number; service:string; plan:string; status:string; renewal_date:string|null }[];
   reports: { id:number; title:string; sample_id:string; analysis:string; status:string; issued_at:string|null; has_file:number }[];
   orders: Pick<Order, 'id'|'status'|'created_at'|'subtotal_cents'|'items'>[];
-  inquiries?: Pick<Inquiry, 'id'|'status'|'project'|'order_id'|'created_at'>[];
+  inquiries?: Pick<Inquiry, 'id'|'status'|'project'|'order_id'|'created_at'|'files'>[];
 };
 
 @Component({
@@ -71,7 +72,7 @@ type CustomerProfile = {
           <div class="record-grid">
             <section class="card"><h2>Inquiries ({{ record.inquiries?.length ?? 0 }})</h2>
               @for (inquiry of record.inquiries ?? []; track inquiry.id) {
-                <article class="record-row"><strong>{{ inquiry.status }}</strong><small>{{ inquiry.id }} · {{ inquiry.created_at.slice(0, 10) }}</small><p class="notes">{{ inquiry.project }}</p></article>
+                <article class="record-row"><strong>{{ inquiry.status }}</strong><small>{{ inquiry.id }} · {{ inquiry.created_at.slice(0, 10) }}</small><p class="notes">{{ inquiry.project }}</p>@if (inquiry.files?.length) { <ul class="inquiry-files">@for (file of inquiry.files; track file.id) { <li><a [href]="'/api/admin/inquiries/' + inquiry.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB</li> }</ul> }</article>
               } @empty { <p>No inquiries.</p> }
               @if (record.inquiries?.length) { <button type="button" class="text-link" (click)="switchTo('inquiries')">Open inquiries ↗</button> }
             </section>
@@ -123,6 +124,7 @@ type CustomerProfile = {
                   <dl><div><dt>Contact</dt><dd>{{ inquiry.contact_name }} · <a [href]="'mailto:' + inquiry.contact_email">{{ inquiry.contact_email }}</a>@if (inquiry.company) { · {{ inquiry.company }} }</dd></div>
                   <div><dt>Preferred contact</dt><dd><strong>{{ inquiry.contact_method === 'phone' ? 'Phone' : inquiry.contact_method === 'email' ? 'Email' : 'Not stated' }}</strong>@if (inquiry.phone) { · <a [href]="'tel:' + inquiry.phone">{{ inquiry.phone }}</a> }</dd></div>
                   <div><dt>Project</dt><dd class="notes">{{ inquiry.project }}</dd></div>
+                  <div><dt>Attached files</dt><dd>@if (inquiry.files?.length) { <ul class="inquiry-files">@for (file of inquiry.files; track file.id) { <li><a [href]="'/api/admin/inquiries/' + inquiry.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a> · {{ (file.size / 1024 / 1024).toFixed(1) }} MB</li> }</ul> }@if (!inquiry.files?.length) { None }</dd></div>
                   </dl>
                   @if (inquiry.status === 'Open') {
                     <button type="button" class="btn btn-outline" [disabled]="saving()" (click)="setInquiryStatus(inquiry.id, 'Closed')">Close inquiry</button>
@@ -192,6 +194,7 @@ type CustomerProfile = {
     .feedback .publish { width: fit-content; }
     .service-reports { margin-top: 1rem; border: 1px solid var(--line); background: #f6f9f6; padding: .6rem; font-size: .85rem; }
     .service-reports ul { margin: .4rem 0 0; }
+    .inquiry-files { margin: .3rem 0 0; padding-inline-start: 1.2rem; white-space: normal; }
     .muted { color: var(--muted); font-size: .85rem; }
     .files-card{display:grid;gap:.75rem}.choose{display:grid;gap:.2rem;font-size:.8rem;font-weight:600;max-width:36rem}.choose select{padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.all-files{font-size:1.1rem;margin:1rem 0 0}
     .order summary .head-right{display:flex;justify-content:flex-end;align-items:flex-start;gap:1rem;flex-wrap:wrap}.order summary .head-right .danger{margin-top:0;justify-content:flex-end;cursor:default}

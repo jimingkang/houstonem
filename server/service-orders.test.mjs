@@ -282,6 +282,31 @@ for (const backend of backends) test('project inquiries are managed apart from o
     assert.equal((await mine()), undefined, 'a deleted service is gone from the portal');
     assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM order_files WHERE order_id=?').get(requested.id)).n), 0);
     assert.equal((await adminPost(`orders/${requested.id}/delete`, {})).status, 404);
+    // Attachments: several files up to 20 MB in total travel with the inquiry, stored in the database.
+    const withFiles = (files, extra = {}) => {
+      const form = new FormData();
+      form.append('payload', JSON.stringify({ ...inquiry(), firstName: 'Grace', lastName: 'Hopper', contactMethod: 'email', ...extra }));
+      for (const file of files) form.append('files', file);
+      return fetch(base + '/api/service-orders', { method: 'POST', headers: { Cookie: cookie }, body: form });
+    };
+    const attached = await withFiles([new File(['%PDF-1.4 drawing'], 'drawing.pdf'), new File(['a,b\n1,2'], 'data.csv')]);
+    assert.equal(attached.status, 201);
+    const attachedInquiry = (await attached.json()).inquiry;
+    assert.deepEqual(attachedInquiry.files.map(file => file.filename), ['drawing.pdf', 'data.csv']);
+    const tooBig = await withFiles([new File([new Uint8Array(11 * 1024 * 1024)], 'a.zip'), new File([new Uint8Array(10 * 1024 * 1024)], 'b.zip')]);
+    assert.ok([400, 413].includes(tooBig.status));
+    const justOver = await withFiles([new File([new Uint8Array(10 * 1024 * 1024)], 'a.zip'), new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'b.zip')]);
+    assert.equal(justOver.status, 400);
+    assert.match((await justOver.json()).error, /more than 20 MB/);
+    assert.match((await tooBig.json()).error, /more than 20 MB/);
+    assert.equal((await withFiles([new File(['x'], 'run.exe')])).status, 400, 'unknown file types are refused');
+    const listedFiles = (await (await fetch(base + '/api/admin/inquiries', { headers: { Cookie: staffCookie } })).json()).inquiries.find(entry => entry.id === attachedInquiry.id).files;
+    const fileUrl = `/api/inquiries/${attachedInquiry.id}/files/${listedFiles[0].id}`;
+    assert.equal(await (await fetch(base + '/api/admin' + fileUrl.slice(4), { headers: { Cookie: staffCookie } })).text(), '%PDF-1.4 drawing');
+    assert.equal((await fetch(base + fileUrl, { headers: { Cookie: cookie } })).status, 200, 'the client downloads their own file');
+    assert.equal((await adminPost(`inquiries/${attachedInquiry.id}/delete`, {})).status, 200, 'deleting an inquiry removes its files');
+    assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM inquiry_files').get()).n), 0);
+
     assert.equal((await adminPost(`inquiries/${clientInquiry.id}/delete`, {})).status, 200);
     assert.equal((await portal()).inquiries.find(entry => entry.id === clientInquiry.id), undefined);
     assert.equal((await adminPost(`inquiries/${clientInquiry.id}/delete`, {})).status, 404);

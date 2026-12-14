@@ -4,6 +4,7 @@ import { SERVICES } from '../src/app/data/site.data.ts';
 import { MAX_QUOTE_SAMPLES, SERVICE_PRICING } from '../src/app/data/service-pricing.ts';
 import { transaction } from './transactions.mjs';
 import { customerInquiries, customerOrders } from './orders.mjs';
+import { MAX_INQUIRY_BYTES, inquiryFilesProblem, readBody, storeInquiryFiles } from './order-files.mjs';
 
 const derive = promisify(scrypt);
 const EMAIL_TAKEN = 'An account already uses this email. Sign in to the Client Portal to send your inquiry.';
@@ -18,17 +19,31 @@ const EMAIL_TAKEN = 'An account already uses this email. Sign in to the Client P
  */
 export const INQUIRY_EMAIL = /^inquiry-[a-f0-9]{32}@inquiry\.invalid$/;
 export async function submitServiceOrder(req, json, db, user, { allowSignup = () => true, startSession = async () => {}, clearSession = () => {} } = {}) {
-  let raw = '';
-  for await (const chunk of req) {
-    raw += chunk;
-    if (Buffer.byteLength(raw) > 12000) return json(413, { error: 'Order request is too large.' });
+  let body, files = [];
+  if (/^multipart\/form-data/i.test(req.headers['content-type'] ?? '')) {
+    // Inquiry with attachments: the form fields as JSON in "payload", the files in "files".
+    const bytes = await readBody(req, MAX_INQUIRY_BYTES + 512 * 1024);
+    if (!bytes) return json(413, { error: 'The attached files add up to more than 20 MB. Remove some files or send smaller ones.' });
+    let data;
+    try { data = await new Response(bytes, { headers: { 'Content-Type': req.headers['content-type'] } }).formData(); }
+    catch { return json(400, { error: 'Invalid upload.' }); }
+    try { body = JSON.parse(String(data.get('payload') ?? '')); } catch { return json(400, { error: 'Invalid order request.' }); }
+    files = data.getAll('files').filter(file => file instanceof File);
+    const problem = inquiryFilesProblem(files);
+    if (problem) return json(400, { error: problem });
+  } else {
+    let raw = '';
+    for await (const chunk of req) {
+      raw += chunk;
+      if (Buffer.byteLength(raw) > 12000) return json(413, { error: 'Order request is too large.' });
+    }
+    try { body = JSON.parse(raw); } catch { return json(400, { error: 'Invalid order request.' }); }
   }
-  let body;
-  try { body = JSON.parse(raw); } catch { return json(400, { error: 'Invalid order request.' }); }
   // Without a service the request is a general project inquiry: the lab picks the analysis and
   // adds service lines from the admin tools. With one (service pages), it is priced as before.
   const general = body?.service === undefined || body?.service === null || body?.service === '';
   const service = general ? null : SERVICES.find(entry => entry.slug === body?.service);
+  if (!general && files.length) return json(400, { error: 'Attach files to a project inquiry, or add them to the service from the Client Portal.' });
   const price = service && SERVICE_PRICING[service.slug];
   if (!general && (!price || price.startingUsd === null)) return json(400, { error: 'This service is not available as a standalone order.' });
   const { requestId } = body;
@@ -105,7 +120,10 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
         const inserted = await tx.prepare(`INSERT INTO inquiries(id,customer_id,request_id,request_hash,contact_name,contact_email,company,phone,contact_method,project,created_at)
           VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(customer_id,request_id) DO NOTHING RETURNING id`)
           .get(proposedId,customerId,requestId,requestHash,account ? account.name : (name || user.name),email,account ? account.company : (company || user.company || ''),phone,contactMethod,project,new Date().toISOString());
-        if (inserted) return { id: proposedId, customerId, status: 201 };
+        if (inserted) {
+          if (files.length) await storeInquiryFiles(tx, proposedId, files);
+          return { id: proposedId, customerId, status: 201 };
+        }
         const existing = await tx.prepare('SELECT id,request_hash FROM inquiries WHERE customer_id=? AND request_id=?').get(customerId,requestId);
         return existing?.request_hash === requestHash ? { id: existing.id, customerId, status: 200 } : { status: 409 };
       }

@@ -17,6 +17,9 @@ export const PROJECT_EXAMPLE = [
 ].join('\n');
 
 export type ContactMethod = 'email' | 'phone';
+const MAX_ATTACHMENTS = 10;
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+const ACCEPTED_FILES = '.pdf,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip';
 
 /**
  * The one project inquiry form, used in the home page dialog, on the Contact page and
@@ -72,6 +75,20 @@ export type ContactMethod = 'email' | 'phone';
           <textarea name="project" rows="6" maxlength="1400" required [attr.aria-invalid]="projectProblem() ? true : null" [ngModel]="project()" (ngModelChange)="project.set($event)" [disabled]="busy()" [placeholder]="projectExample" (keydown)="useExample($event)"></textarea>
           @if (projectProblem(); as problem) { <small class="field-error">{{ problem }}</small> }
         </label>
+        <div class="attach">
+          <label class="attach-pick"><span>Attach files <span class="optional">(optional · sample photos, drawings, data sheets · up to {{ maxFiles }} files, 20 MB in total)</span></span>
+            <input #filePicker type="file" multiple [accept]="acceptedFiles" (change)="addFiles(filePicker)" [disabled]="busy()">
+          </label>
+          @if (files().length) {
+            <ul class="attached">
+              @for (file of files(); track $index) {
+                <li><span>{{ file.name }}</span><small>{{ fileSize(file.size) }}</small><button type="button" class="remove" (click)="removeFile($index)" [disabled]="busy()" [attr.aria-label]="'Remove ' + file.name">×</button></li>
+              }
+            </ul>
+            <small class="note">Total {{ fileSize(totalBytes()) }} of 20 MB</small>
+          }
+          @if (fileProblem()) { <small class="field-error">{{ fileProblem() }}</small> }
+        </div>
         @if (newVisitor()) {
           @if (!requireAccount()) {
             <label class="check"><input type="checkbox" name="createAccount" [ngModel]="createAccount()" (ngModelChange)="createAccount.set($event)" [disabled]="busy()"><span>Create a Client Portal account to follow this inquiry, order the service once it's quoted, and download reports</span></label>
@@ -110,6 +127,13 @@ export type ContactMethod = 'email' | 'phone';
     .grow { flex: 1; min-width: 0; }
     .note { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.6; }
     .error { color: #b3261e; font-size: 13px; margin: 0; padding: 10px 12px; background: #fdecea; border: 1px solid #f3c1bc; border-radius: 3px; }
+    .attach { display: grid; gap: 8px; }
+    .attach-pick input { padding: 8px; background: #fff; }
+    .attached { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+    .attached li { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 3px; background: #fff; }
+    .attached li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .attached small { color: var(--muted); white-space: nowrap; }
+    .remove { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: var(--muted); padding: 0 4px; }
     .field-error { color: #b3261e; font-size: 12px; font-weight: 500; }
     input.ng-invalid.ng-touched, form.submitted input.ng-invalid, textarea[aria-invalid=true] { border-color: #b3261e; }
     .ref { font-size: 12px; margin-bottom: 14px; overflow-wrap: anywhere; }
@@ -130,6 +154,14 @@ export class QuoteForm {
   /** Emitted when the visitor follows a link out of the form (the dialog closes on it). */
   readonly done = output();
   protected readonly projectExample = PROJECT_EXAMPLE;
+  protected readonly maxFiles = MAX_ATTACHMENTS;
+  protected readonly acceptedFiles = ACCEPTED_FILES;
+  /** Files attached to the inquiry: sent with it, up to 20 MB in total. */
+  protected readonly files = signal<File[]>([]);
+  protected readonly totalBytes = computed(() => this.files().reduce((sum, file) => sum + file.size, 0));
+  protected readonly fileProblem = computed(() =>
+    this.files().length > MAX_ATTACHMENTS ? `Attach up to ${MAX_ATTACHMENTS} files.`
+    : this.totalBytes() > MAX_ATTACHMENT_BYTES ? `The files add up to ${(this.totalBytes() / 1024 / 1024).toFixed(2)} MB, over the 20 MB limit. Remove some files or send smaller ones.` : '');
   protected readonly contactOptions: { value: ContactMethod; label: string }[] = [{ value: 'email', label: 'Email' }, { value: 'phone', label: 'Phone' }];
   protected readonly newVisitor = signal(true);
   protected readonly createAccount = signal(false);
@@ -179,6 +211,19 @@ export class QuoteForm {
     // Select the first answer (after "Sample: ") so typing replaces it.
     const start = template.indexOf(': ') + 2;
     box.setSelectionRange(start, template.indexOf('\n'));
+  }
+
+  protected addFiles(picker: HTMLInputElement) {
+    const picked = [...(picker.files ?? [])];
+    picker.value = '';
+    const known = new Set(this.files().map(file => file.name + file.size));
+    this.files.update(files => [...files, ...picked.filter(file => !known.has(file.name + file.size))]);
+  }
+
+  protected removeFile(index: number) { this.files.update(files => files.filter((_, i) => i !== index)); }
+
+  protected fileSize(bytes: number) {
+    return bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
   }
 
   protected show(field: NgModel) { return !!field.invalid && (!!field.touched || this.submitted()); }
@@ -238,13 +283,14 @@ export class QuoteForm {
   protected async submit(form: NgForm) {
     if (this.busy()) return;
     this.submitted.set(true);
-    if (form.invalid || !this.contactMethod() || this.project().trim().length < 10) {
+    if (form.invalid || !this.contactMethod() || this.project().trim().length < 10 || this.fileProblem()) {
       this.error.set('Please fix the fields marked in red.');
       // Bring the first problem into view: the dialog may be scrolled past it.
       setTimeout(() => {
-        const first = this.host.nativeElement.querySelector<HTMLElement>('.field-error')?.closest('label, fieldset')?.querySelector<HTMLElement>('input, textarea');
+        const message = this.host.nativeElement.querySelector<HTMLElement>('.field-error');
+        const first = message?.closest('label, fieldset, .attach')?.querySelector<HTMLElement>('input, textarea');
         first?.focus();
-        first?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        (first ?? message)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       });
       return;
     }
@@ -258,18 +304,29 @@ export class QuoteForm {
     };
     const contact = { firstName: this.firstName.trim(), middleName: this.middleName.trim(), lastName: this.lastName.trim(), company: this.company.trim() };
     const account = this.newVisitor() ? { ...contact, createAccount: this.wantsAccount(), ...(this.wantsAccount() ? { password: this.password } : {}) } : contact;
-    const signature = JSON.stringify(details);
+    const signature = JSON.stringify([details, this.files().map(file => file.name + ":" + file.size)]);
     if (this.request?.signature !== signature) this.request = { signature, id: crypto.randomUUID() };
     this.busy.set(true);
     this.error.set('');
     try {
-      const response = await fetch('/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...details, ...account, requestId: this.request.id }) });
+      const payload = JSON.stringify({ ...details, ...account, requestId: this.request.id });
+      let response: Response;
+      if (this.files().length) {
+        // With attachments the form goes as multipart: the fields as JSON, then the files.
+        const body = new FormData();
+        body.set('payload', payload);
+        for (const file of this.files()) body.append('files', file);
+        response = await fetch('/api/service-orders', { method: 'POST', body });
+      } else {
+        response = await fetch('/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload });
+      }
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Unable to send your inquiry. Please try again.');
       this.receipt.set(result.inquiry ?? result.order);
       this.account.set(result.account ?? null);
       if (result.account) { this.newVisitor.set(false); this.signedIn.set(true); this.accountCreated.emit(); }
       this.password = '';
+      this.files.set([]);
     } catch (error) {
       this.error.set(error instanceof Error && error.message !== 'Failed to fetch' ? error.message : 'Unable to send your inquiry. Check your connection and try again.');
       setTimeout(() => this.host.nativeElement.querySelector('.error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));

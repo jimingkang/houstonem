@@ -42,6 +42,7 @@ export const EDITABLE_TABLES = {
   order_files: [int('id', { pk: true, auto: true }), text('order_id'), text('uploaded_by'), text('filename'), text('mime'), int('size'), blob('content'), text('created_at', { now: true })],
   inquiries: [text('id', { pk: true }), int('customer_id'), text('request_id'), text('request_hash'), text('contact_name'), text('contact_email'), text('company'),
     text('phone'), text('contact_method'), text('project'), text('status', { fallback: true }), text('order_id', { nullable: true }), text('created_at', { now: true })],
+  inquiry_files: [int('id', { pk: true, auto: true }), text('inquiry_id'), text('filename'), text('mime'), int('size'), blob('content'), text('created_at', { now: true })],
   feedback: [int('id', { pk: true, auto: true }), text('name'), text('company', { fallback: true }), text('email'), int('rating'), text('comments'),
     text('created_at', { now: true }), int('allow_public', { fallback: true }), int('published', { fallback: true })],
 };

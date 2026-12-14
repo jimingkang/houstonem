@@ -12,7 +12,7 @@ interface PortalData {
   customer: { name: string; company: string; email: string; isAdmin?: boolean };
   report_count?: number;
   orders: {id:string;status:string;created_at:string;notes:string;quoted_total?:number|null;items:{name:string;sku:string;quantity:number;demo:number;unit?:string|null}[];files:OrderFile[]}[];
-  inquiries?: { id: string; status: string; company: string; phone: string; contact_method: string; project: string; order_id: string | null; created_at: string }[];
+  inquiries?: { id: string; status: string; company: string; phone: string; contact_method: string; project: string; order_id: string | null; created_at: string; files?: { id: number; filename: string; size: number }[] }[];
   subscriptions: { id: number; service: string; plan: string; status: string; renewal_date: string | null }[];
   reports: { id: number; title: string; sample_id: string; analysis: string; status: string; issued_at: string | null; filename: string | null }[];
 }
@@ -42,6 +42,7 @@ interface PortalData {
         <section class="orders"><div class="reports-head"><div><h2 class="sr-only">Inquiries</h2><span class="eyebrow" aria-hidden="true">INQUIRIES</span></div><div class="order-actions"><button type="button" class="btn btn-primary" (click)="inquiry.open()">Inquiry about my project ↗</button></div></div><p class="order-note">Send an inquiry about your project and the lab will get in touch to discuss it. Your reports appear under Reports above.</p>
         @for(inquiry of portal.inquiries ?? []; track inquiry.id){<article class="order"><div><span class="badges"><span class="kind inquiry">Project inquiry</span><span class="status pending">{{ inquiry.status === 'Open' ? 'Under discussion' : 'Closed' }}</span></span><small>{{inquiry.created_at.slice(0,10)}}</small></div><code>{{inquiry.id}}</code>
           <p class="notes inquiry-text">{{ inquiry.project }}</p>
+          @if(inquiry.files?.length){<ul class="files">@for(file of inquiry.files;track file.id){<li><a [href]="'/api/inquiries/' + inquiry.id + '/files/' + file.id" [attr.download]="file.filename">{{ file.filename }}</a><small>{{ fileSize(file.size) }} · attached by you</small></li>}</ul>}
           @if(inquiry.status === 'Open'){<p class="inquiry-note">The lab will {{ inquiry.contact_method === 'phone' ? 'call' : 'email' }} you to discuss your project.</p>}
         </article>}
         @for(order of portal.orders;track order.id){<article class="order"><div><span class="badges"><span class="kind" [class.inquiry]="!order.items.length">{{ order.items.length ? 'Service' : 'Project inquiry' }}</span><span class="status pending">{{order.status}}</span></span><small>{{order.created_at.slice(0,10)}}</small></div><code>{{order.id}}</code>@if(order.items.length){<ul>@for(item of order.items;track $index){<li><span>{{item.name}} × {{item.quantity}} @if(item.unit){<small>{{ item.unit === 'sample' ? 'specimen' : item.unit }}{{ item.quantity === 1 ? '' : 's' }}</small>} @if(item.demo){<small>Demo item</small>}</span></li>}</ul>} @else {<p class="inquiry-note">Your project inquiry: the lab will recommend the analysis.</p>}<div class="order-total"><span>Price</span><strong>{{ order.quoted_total != null ? '$' + order.quoted_total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USD' : 'To be confirmed by the lab' }}</strong></div>

@@ -110,7 +110,10 @@ export async function mutateAdmin(req, json, db, path) {
     }
 
     if (deleteInquiry) {
-      const result = await db.prepare('DELETE FROM inquiries WHERE id=?').run(deleteInquiry[1]);
+      const result = await transaction(db, async tx => {
+        await tx.prepare('DELETE FROM inquiry_files WHERE inquiry_id=?').run(deleteInquiry[1]);
+        return tx.prepare('DELETE FROM inquiries WHERE id=?').run(deleteInquiry[1]);
+      });
       if (!Number(result?.changes ?? 0)) return json(404, { error: 'Inquiry not found.' });
       return json(200, { deleted: deleteInquiry[1] });
     }

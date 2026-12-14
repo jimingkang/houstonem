@@ -23,6 +23,10 @@ export const ORDER_SCHEMA = `CREATE TABLE IF NOT EXISTS products(
     project TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'Open',order_id TEXT REFERENCES orders(id),created_at TEXT NOT NULL,
     UNIQUE(customer_id,request_id));
     CREATE INDEX IF NOT EXISTS inquiries_customer ON inquiries(customer_id,created_at);
+    CREATE TABLE IF NOT EXISTS inquiry_files(
+    id INTEGER PRIMARY KEY,inquiry_id TEXT NOT NULL REFERENCES inquiries(id),filename TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,
+    content BLOB NOT NULL,created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS inquiry_files_inquiry ON inquiry_files(inquiry_id);
     CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id,created_at);
     CREATE INDEX IF NOT EXISTS order_files_order ON order_files(order_id);`;
 export function initializeOrders(db) { db.exec(ORDER_SCHEMA); }
@@ -78,9 +82,15 @@ export async function updateOrderStatus(db,id,next) {
 
 // Project inquiries are managed on their own and never become orders; services are ordered separately.
 export const INQUIRY_COLUMNS = 'id,status,contact_name,contact_email,company,phone,contact_method,project,order_id,created_at';
-export function customerInquiries(db, customerId, inquiryId = null) {
+export async function customerInquiries(db, customerId, inquiryId = null) {
   const select = `SELECT ${INQUIRY_COLUMNS} FROM inquiries WHERE customer_id=?`;
-  return inquiryId === null ? db.prepare(select + ' ORDER BY created_at DESC').all(customerId) : db.prepare(select + ' AND id=?').all(customerId, inquiryId);
+  const inquiries = inquiryId === null ? await db.prepare(select + ' ORDER BY created_at DESC').all(customerId) : await db.prepare(select + ' AND id=?').all(customerId, inquiryId);
+  return Promise.all(inquiries.map(async inquiry => ({ ...inquiry, files: await inquiryFiles(db, inquiry.id) })));
+}
+
+/** Metadata of the files a visitor attached to a project inquiry. */
+export function inquiryFiles(db, inquiryId) {
+  return db.prepare('SELECT id,filename,mime,size,created_at FROM inquiry_files WHERE inquiry_id=? ORDER BY id').all(inquiryId);
 }
 
 /**

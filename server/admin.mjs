@@ -1,7 +1,8 @@
 import { mutateAdmin } from './admin-actions.mjs';
 import { isDbEditorPath, serveDbEditor } from './db-editor.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
-import { adminOrderFilesPath, sendOrderFile, uploadOrderFiles } from './order-files.mjs';
+import { adminOrderFilesPath, sendInquiryFile, sendOrderFile, uploadOrderFiles } from './order-files.mjs';
+import { inquiryFiles } from './orders.mjs';
 import { adminReportFiles, attachment, REPORT_COUNT_SQL } from './report-files.mjs';
 import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, setFeedbackPublished } from './feedback.mjs';
 
@@ -40,7 +41,8 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
       subscriptions: await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=? ORDER BY id DESC').all(id),
       reports: await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename,content IS NOT NULL AS has_file FROM reports WHERE customer_id=? ORDER BY id DESC').all(id),
       orders: await customerOrders(db, id, null, { internal: true }),
-      inquiries: await db.prepare('SELECT id,status,project,order_id,created_at FROM inquiries WHERE customer_id=? ORDER BY created_at DESC').all(id),
+      inquiries: await Promise.all((await db.prepare('SELECT id,status,project,order_id,created_at FROM inquiries WHERE customer_id=? ORDER BY created_at DESC').all(id))
+        .map(async inquiry => ({ ...inquiry, files: await inquiryFiles(db, inquiry.id) }))),
     });
   }
   const download = /^\/api\/admin\/reports\/(\d+)\/download$/.exec(url.pathname);
@@ -53,6 +55,7 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
   }
 
   if (await sendOrderFile(res, json, db, url.pathname, null)) return;
+  if (await sendInquiryFile(res, json, db, url.pathname, null)) return;
 
   const params = url.searchParams;
   const requested = Number(params.get('page') || '1');
@@ -101,7 +104,7 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
     const { total } = await db.prepare('SELECT CAST(count(*) AS INTEGER) AS total ' + from).get(search);
     const inquiries = await db.prepare(`SELECT i.id,i.customer_id,i.status,i.contact_name,i.contact_email,i.company,i.phone,i.contact_method,i.project,i.order_id,i.created_at ${from}
       ORDER BY i.created_at DESC,i.id DESC LIMIT ? OFFSET ?`).all(search, PAGE_SIZE, offset);
-    return json(200, { inquiries, total, page, pageSize: PAGE_SIZE });
+    return json(200, { inquiries: await Promise.all(inquiries.map(async inquiry => ({ ...inquiry, files: await inquiryFiles(db, inquiry.id) }))), total, page, pageSize: PAGE_SIZE });
   }
 
   if (url.pathname === '/api/admin/reports') {
