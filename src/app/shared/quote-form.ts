@@ -8,13 +8,17 @@ import { MAX_QUOTE_SAMPLES, SERVICE_PRICING } from '../data/service-pricing';
 const QUOTABLE = SERVICES.filter(service => SERVICE_PRICING[service.slug]?.startingUsd != null);
 
 /** The visitor's example of a useful project description, shown in the empty text box. */
-export const PROJECT_EXAMPLE = [
-  'Example:',
-  'Sample: solids / polymer /metal tube / liquid / debris',
-  'Problem statement: identification of material / failure analysis / SEM-EDS analysis',
-  'Analysis method (if known): ASTM E209 / ISO 16334',
-  'Turnaround Time: 1 week / 2 days / 1day',
-].join('\n');
+/** What a useful inquiry covers, each with example answers; shown as the box's placeholder and beside the attachments. */
+export const PROJECT_GUIDE: readonly { label: string; examples: string }[] = [
+  { label: 'Sample', examples: 'solids / polymer / metal tube / liquid / debris' },
+  { label: 'Dimension', examples: '5"x10" piece / 100 gram powder / 5mL liquid / a few particles' },
+  { label: 'Problem statement', examples: 'identification of material / failure analysis / SEM-EDS analysis' },
+  { label: 'Analysis method (if known)', examples: 'ASTM E209 / ISO 16334' },
+  { label: 'Turnaround Time', examples: '1 week / 2 days / 1day / same day' },
+];
+
+/** The visitor's example of a useful project description, shown in the empty text box. */
+export const PROJECT_EXAMPLE = ['Example:', ...PROJECT_GUIDE.map(item => `${item.label}: ${item.examples}`)].join('\n');
 
 export type ContactMethod = 'email' | 'phone';
 const MAX_ATTACHMENTS = 10;
@@ -77,6 +81,8 @@ const ACCEPTED_FILES = '.pdf,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.txt,.cs
         </label>
         <div class="attach">
           <label class="attach-pick"><span>Attach files <span class="optional">(optional · sample photos, drawings, data sheets · up to {{ maxFiles }} files, 20 MB in total)</span></span>
+            <span class="guide-intro">Your description and attachments help the lab most when they cover:</span>
+            <dl class="guide">@for (item of projectGuide; track item.label) { <div><dt>{{ item.label }}</dt><dd>{{ item.examples }}</dd></div> }</dl>
             <input #filePicker type="file" multiple [accept]="acceptedFiles" (change)="addFiles(filePicker)" [disabled]="busy()">
           </label>
           @if (files().length) {
@@ -128,6 +134,12 @@ const ACCEPTED_FILES = '.pdf,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.txt,.cs
     .note { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.6; }
     .error { color: #b3261e; font-size: 13px; margin: 0; padding: 10px 12px; background: #fdecea; border: 1px solid #f3c1bc; border-radius: 3px; }
     .attach { display: grid; gap: 8px; }
+    .guide-intro { font-weight: 400; color: var(--muted); }
+    .guide { margin: 0 0 4px; display: grid; gap: 4px; padding: 10px 12px; background: #f4f7f7; border: 1px solid var(--line); border-radius: 3px; font-weight: 400; }
+    .guide div { display: grid; grid-template-columns: 11rem 1fr; gap: 10px; }
+    .guide dt { font-weight: 600; }
+    .guide dd { margin: 0; color: var(--muted); }
+    @media (max-width: 560px) { .guide div { grid-template-columns: 1fr; gap: 0; } }
     .attach-pick input { padding: 8px; background: #fff; }
     .attached { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
     .attached li { display: flex; align-items: center; gap: 10px; font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 3px; background: #fff; }
@@ -154,6 +166,7 @@ export class QuoteForm {
   /** Emitted when the visitor follows a link out of the form (the dialog closes on it). */
   readonly done = output();
   protected readonly projectExample = PROJECT_EXAMPLE;
+  protected readonly projectGuide = PROJECT_GUIDE;
   protected readonly maxFiles = MAX_ATTACHMENTS;
   protected readonly acceptedFiles = ACCEPTED_FILES;
   /** Files attached to the inquiry: sent with it, up to 20 MB in total. */
