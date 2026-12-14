@@ -10,6 +10,7 @@ export const CUSTOMER_VOICE = [
   { role: 'General Manager of an International Cargo Company', subject: 'RE: Rubber analysis', quote: 'Wow! This is a very comprehensive report. I’ve seen some of your other work, but this is impressive.', tone: 'blue', style: 'mail' },
   { role: 'Chief Engineer of a Major Engineering and Materials Company', quote: 'Thank you. Very thorough report. I am impressed 😊', tone: 'purple', style: 'large' },
   { role: 'Quality Manager of a Major Pipe Manufacturer', quote: 'you are amazing, thank you!', tone: 'black', style: 'large' },
+  { role: 'Client at an International Inspection & Testing Company', quote: 'just wanted to drop you a line and tell you how much i really appreciate your hard work sir. keep up the amazing work and im grateful to have you as a resource to help us.\nI hope you have a great weekend and im always here if you need anything sir\nThanks!', tone: 'teal', style: '' },
 ] as const;
 
 @Component({
@@ -71,6 +72,7 @@ export const CUSTOMER_VOICE = [
     li[data-tone='blue'] { --tone: #2f6a9a; }
     li[data-tone='purple'] { --tone: #a0329b; }
     li[data-tone='black'] { --tone: #222; }
+    li[data-tone='teal'] { --tone: #0f7c7c; }
     li[data-tone='purple'] blockquote { border-color: #e07b2a; }
     li[data-tone='black'] blockquote { border-color: #9aa0a6; box-shadow: 0 0 14px rgb(0 0 0 / 30%); }
   `,
