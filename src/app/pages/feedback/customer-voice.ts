@@ -29,7 +29,7 @@ import { CUSTOMER_VOICE } from '../../data/customer-voice';
     .voice { padding-block: 3rem 1rem; }
     .board {
       position: relative; padding: 0 1.5rem 2rem; background: #fff; border: 1px solid var(--line);
-      border-top: 6px solid #2f5fa7; box-shadow: 0 10px 30px rgb(0 0 0 / 6%); overflow: hidden;
+      box-shadow: 0 10px 30px rgb(0 0 0 / 6%); overflow: hidden;
     }
     .board::after {
       content: 'Excellence in Service'; position: absolute; right: -1rem; bottom: 0.5rem; font: 800 clamp(2.5rem, 8vw, 5.5rem)/1 var(--font-sans);
