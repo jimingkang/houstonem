@@ -1,36 +1,21 @@
-import { Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { SERVICES } from '../../data/site.data';
 import { SERVICE_EXPERTISE } from '../../data/service-expertise';
-import { SERVICE_PRICING, MAX_QUOTE_SAMPLES, quoteSampleCount } from '../../data/service-pricing';
+import { SERVICE_PRICING } from '../../data/service-pricing';
 import { PageHeader } from '../../shared/page-header';
 import { SemFrame } from '../../shared/sem-frame';
 import { CtaBand } from '../../shared/cta-band';
 import { NotFoundPage } from '../not-found/not-found';
-import { ServiceRequestForm } from '../../shared/service-request-form';
+import { GetStarted } from '../../shared/get-started';
 
 @Component({
   selector: 'app-service-detail-page',
-  imports: [RouterLink, PageHeader, SemFrame, CtaBand, NotFoundPage, ServiceRequestForm],
+  imports: [RouterLink, PageHeader, SemFrame, CtaBand, NotFoundPage, GetStarted],
   template: `
     @if (service(); as s) {
-      @if (pricing() && pricing().startingUsd != null) {
-        <button type="button" class="btn btn-primary floating-request" (click)="openRequest()">Send my service request <span aria-hidden="true">↗</span></button>
-        <dialog #requestDialog class="request-dialog" aria-labelledby="request-dialog-title" (close)="requestForm.clearSecret()">
-          <button type="button" class="close" aria-label="Close" (click)="requestDialog.close()">×</button>
-          <span class="eyebrow">Service request</span>
-          <h2 id="request-dialog-title" class="dialog-title">{{ s.title }}</h2>
-          <p class="muted">Pricing depends on your materials and scope. The lab confirms the price in your Client Portal.</p>
-          @if (pricing().unit === 'sample') {
-            <label class="quantity">Number of specimens
-              <input type="number" min="1" [max]="maxSamples" step="1" [value]="samples()" (input)="samples.set($event.target.value)">
-            </label>
-            @if (!validSamples()) { <p class="muted" role="status">Enter a whole number between 1 and {{ maxSamples }}.</p> }
-          }
-          <app-service-request-form #requestForm [slug]="s.slug" [quantity]="quantity()" (done)="requestDialog.close()" />
-        </dialog>
-      }
+      <app-get-started />
       <app-page-header
         [eyebrow]="'Service · ' + s.short"
         [title]="s.title"
@@ -142,13 +127,6 @@ import { ServiceRequestForm } from '../../shared/service-request-form';
     }
   `,
   styles: `
-    .floating-request{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;gap:14px;padding:14px 28px;border-radius:999px;box-shadow:0 12px 30px rgba(0,0,0,.22)}
-    @media(max-width:560px){.floating-request{bottom:76px}}
-    .request-dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 32px);border:0;border-radius:var(--radius,4px);padding:32px;color:var(--ink);background:var(--surface,#fff);box-shadow:0 30px 80px rgba(0,0,0,.25)}
-    .request-dialog::backdrop{background:rgba(10,25,28,.55)}
-    .request-dialog .close{position:absolute;top:12px;right:14px;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:var(--muted)}
-    .dialog-title{font-size:1.6rem;margin:.4rem 0}.request-dialog>.muted{margin-bottom:1.2rem}.request-dialog .quantity{margin-bottom:1rem}
-    @media(max-width:560px){.request-dialog{padding:24px 18px}}
     .detail-layout{display:grid;gap:2rem;align-items:start}
     .detail-layout{max-width:56rem;margin-inline:auto;padding-bottom:5rem}
     .expert{display:grid;gap:1rem;padding-top:2.5rem;border-top:1px solid var(--line)}
@@ -231,13 +209,6 @@ export class ServiceDetailPage {
   protected readonly service = computed(() => SERVICES.find((s) => s.slug === this.slug()));
   protected readonly pricing = computed(() => SERVICE_PRICING[this.slug()]);
   protected readonly expertise = computed(() => SERVICE_EXPERTISE[this.slug()]);
-  protected readonly samples = signal('1');
-  protected readonly maxSamples = MAX_QUOTE_SAMPLES;
-  private readonly requestDialog = viewChild<ElementRef<HTMLDialogElement>>('requestDialog');
-  /** Opens the service request form over the page instead of going to a separate page. */
-  protected openRequest() { this.requestDialog()?.nativeElement.showModal(); }
-  protected readonly validSamples = computed(() => /^\d+$/.test(this.samples()) && Number(this.samples()) >= 1 && Number(this.samples()) <= MAX_QUOTE_SAMPLES);
-  protected readonly quantity = computed(() => this.pricing()?.unit === 'sample' ? quoteSampleCount(this.samples()) : 1);
   protected readonly related = computed(() => {
     const index = SERVICES.findIndex((s) => s.slug === this.slug());
     return [1, 2, 3].map((offset) => SERVICES[(index + offset) % SERVICES.length]);
@@ -245,10 +216,6 @@ export class ServiceDetailPage {
 
   constructor() {
     const title = inject(Title);
-    effect(() => {
-      this.slug();
-      this.samples.set('1');
-    });
     effect(() => {
       const s = this.service();
       title.setTitle(`${s ? s.title : 'Service not found'} | Houston Electron Microscopy`);
