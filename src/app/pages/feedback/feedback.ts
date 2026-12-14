@@ -177,9 +177,10 @@ export class FeedbackPage implements OnInit {
   async ngOnInit() {
     void this.loadPublished();
     try {
-      const response = await fetch('/api/portal');
+      const response = await fetch('/api/session');
       if (!response.ok) return;
       const { customer } = await response.json();
+      if (!customer) return;
       if (!this.name) this.name = customer?.name ?? '';
       if (!this.company) this.company = customer?.company ?? '';
       if (!this.email) this.email = customer?.email ?? '';

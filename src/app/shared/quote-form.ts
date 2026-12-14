@@ -181,9 +181,9 @@ export class QuoteForm {
 
   private async refreshSession() {
     try {
-      const response = await fetch('/api/portal');
-      if (response.ok) {
-        const { customer } = await response.json();
+      const response = await fetch('/api/session');
+      const customer = response.ok ? (await response.json()).customer : null;
+      if (customer) {
         this.newVisitor.set(false);
         this.signedIn.set(true);
         if (!this.email()) this.email.set(customer.email);

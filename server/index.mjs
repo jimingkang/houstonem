@@ -95,6 +95,8 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         await sessionCookie(res, customer.id, 8 * 60 * 60);
         return json(200,{ok:true});
       }
+      // Forms ask who is signed in; a logged-out visitor is a normal answer, not an error.
+      if (path === '/api/session' && req.method === 'GET') return json(200,{customer:user?asCustomer(user):null});
       if (!user) return json(401,{error:'Please sign in to your client account.'});
       if (path === '/api/logout' && req.method === 'POST') {
         await db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(token));

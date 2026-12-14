@@ -100,9 +100,9 @@ export class ServiceRequestForm {
 
   async ngOnInit() {
     try {
-      const response = await fetch('/api/portal');
-      if (response.ok) {
-        const { customer } = await response.json();
+      const response = await fetch('/api/session');
+      const customer = response.ok ? (await response.json()).customer : null;
+      if (customer) {
         this.newVisitor.set(false);
         if (!this.email) this.email = customer.email;
       }
