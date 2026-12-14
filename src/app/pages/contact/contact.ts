@@ -12,12 +12,19 @@ import { QuoteForm } from '../../shared/quote-form';
   template: `
     <app-page-header
       eyebrow="Contact"
-      title="Free 20 minutes consultation with a PhD expert about your project? Or send us an inquiry!"
+      title="Book a time to talk with a PhD expert about your project?"
       crumb="Contact"
       lead="Call today for a free consultation about your unique materials project. Turnaround is 1–5 days in most cases."
       [withAside]="true"
     >
       <div class="card lab-card" pageHeaderAside>
+        <a class="booking" [href]="bookingUrl" target="_blank" rel="noopener">
+          <svg class="booking-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="20" height="19" rx="3"/><path d="M3 11h20M8 3v4M18 3v4"/>
+            <circle cx="24" cy="20" r="3.2" fill="currentColor" stroke="none"/><path d="M18.5 30c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>Book a time to e-meet with PhD Expert at HEM now!<small>Opens Microsoft Bookings in a new tab</small></span>
+        </a>
         <span class="eyebrow">Lab</span>
         <dl class="info">
           <div>
@@ -56,6 +63,24 @@ import { QuoteForm } from '../../shared/quote-form';
   `,
   styles: `
     .alt { margin-top: 18px; font-size: 13px; }
+    .booking {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      margin-bottom: 1.5rem;
+      padding: 0.875rem 1rem;
+      border-radius: var(--radius);
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+      line-height: 1.35;
+      text-decoration: none;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    }
+    .booking:hover { text-decoration: none; filter: brightness(1.08); }
+    .booking:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .booking small { display: block; margin-top: 0.2rem; font-size: 0.75rem; font-weight: 400; opacity: 0.85; }
+    .booking-icon { width: 2.25rem; height: 2.25rem; flex: none; }
     .form {
       gap: 1.25rem;
       max-width: 56rem;
@@ -160,6 +185,8 @@ import { QuoteForm } from '../../shared/quote-form';
   `,
 })
 export class ContactPage implements AfterViewInit {
+  /** The lab's Microsoft Bookings page for a video meeting with a PhD expert. */
+  protected readonly bookingUrl = 'https://bookings.cloud.microsoft/bookwithme/user/2c3555a8ef4c4f98b809992502d3a565%40houstonem.com?anonymous&ismsaljsauthenabled';
   protected readonly contact = CONTACT;
   private readonly route = inject(ActivatedRoute);
   private readonly quoteForm = viewChild.required(QuoteForm);
