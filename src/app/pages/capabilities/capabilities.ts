@@ -1,5 +1,6 @@
-import { Component, computed, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CAPABILITY_CATEGORIES } from '../../data/capabilities';
 import { CAPABILITY_DETAILS } from '../../data/capability-details';
 import { CtaBand } from '../../shared/cta-band';
@@ -121,6 +122,23 @@ export class CapabilitiesPage {
       }))
       .filter((c) => c.items.length);
   });
+
+  constructor() {
+    // Links such as the footer's /capabilities#<category> land below the sticky header.
+    const fragment = signal<string | null>(null);
+    inject(ActivatedRoute).fragment.pipe(takeUntilDestroyed()).subscribe((f) => {
+      fragment.set(f);
+      if (f) setTimeout(() => this.scrollTo(f), 50);
+    });
+    afterNextRender(() => {
+      const f = fragment();
+      if (f) setTimeout(() => this.scrollTo(f), 50);
+    });
+  }
+
+  private scrollTo(id: string) {
+    document.getElementById(id)?.scrollIntoView({ block: 'start' });
+  }
 
   protected jump(event: Event, id: string) {
     event.preventDefault();

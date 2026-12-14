@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CONTACT, NAV, SERVICES } from '../data/site.data';
 import { BrandMark } from '../shared/brand-mark';
+import { CAPABILITY_CATEGORIES } from '../data/capabilities';
 
 @Component({
   selector: 'app-site-footer',
@@ -38,6 +39,15 @@ import { BrandMark } from '../shared/brand-mark';
             <li><a routerLink="/project-submission">How to send your project</a></li>
             <li><a routerLink="/services">Service catalog</a></li>
             <li><a routerLink="/portal">Client portal</a></li>
+          </ul>
+        </nav>
+
+        <nav aria-label="Capabilities">
+          <h2><a routerLink="/capabilities" class="h-link">Capabilities</a></h2>
+          <ul>
+            @for (c of capabilities; track c.slug) {
+              <li><a routerLink="/capabilities" [fragment]="c.slug">{{ c.name }}</a></li>
+            }
           </ul>
         </nav>
 
@@ -84,9 +94,15 @@ import { BrandMark } from '../shared/brand-mark';
     }
     @media (min-width: 768px) {
       .grid {
-        grid-template-columns: 1.2fr 0.6fr 1.4fr;
+        grid-template-columns: 1fr 1fr;
       }
     }
+    @media (min-width: 1100px) {
+      .grid {
+        grid-template-columns: 1.1fr 0.55fr 0.9fr 1.4fr;
+      }
+    }
+    h2 .h-link { color: inherit; }
     .brand {
       display: flex;
       align-items: center;
@@ -172,5 +188,6 @@ export class SiteFooter {
   protected readonly contact = CONTACT;
   protected readonly nav = NAV;
   protected readonly services = SERVICES;
+  protected readonly capabilities = CAPABILITY_CATEGORIES;
   protected readonly year = new Date().getFullYear();
 }
