@@ -1,5 +1,5 @@
-import { Component, computed, input, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
+import { FormsModule, NgForm, NgModel } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { SERVICES } from '../data/site.data';
 import { MAX_QUOTE_SAMPLES, SERVICE_PRICING } from '../data/service-pricing';
@@ -44,20 +44,19 @@ export type ContactMethod = 'email' | 'phone';
         }
       </div>
     } @else {
-      <form #quoteForm="ngForm" (ngSubmit)="submit()">
+      <form #quoteForm="ngForm" [class.submitted]="submitted()" (ngSubmit)="submit(quoteForm)">
         <span class="eyebrow">PROJECT INQUIRY</span>
         <h2 [id]="titleId()">Inquiry about my project</h2>
         <p class="note"><span class="req" aria-hidden="true">*</span> Required field</p>
-        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
         <div class="row">
-            <label class="grow"><span>First name <span class="req" aria-hidden="true">*</span></span><input name="firstName" autocomplete="given-name" maxlength="60" required [(ngModel)]="firstName" [disabled]="busy()"></label>
+            <label class="grow"><span>First name <span class="req" aria-hidden="true">*</span></span><input name="firstName" #firstNameField="ngModel" autocomplete="given-name" maxlength="60" required [(ngModel)]="firstName" [disabled]="busy()">@if (show(firstNameField)) { <small class="field-error">Enter your first name.</small> }</label>
             <label class="grow"><span>Middle name <span class="optional">(optional)</span></span><input name="middleName" autocomplete="additional-name" maxlength="60" [(ngModel)]="middleName" [disabled]="busy()"></label>
-            <label class="grow"><span>Last name <span class="req" aria-hidden="true">*</span></span><input name="lastName" autocomplete="family-name" maxlength="60" required [(ngModel)]="lastName" [disabled]="busy()"></label>
+            <label class="grow"><span>Last name <span class="req" aria-hidden="true">*</span></span><input name="lastName" #lastNameField="ngModel" autocomplete="family-name" maxlength="60" required [(ngModel)]="lastName" [disabled]="busy()">@if (show(lastNameField)) { <small class="field-error">Enter your last name.</small> }</label>
           </div>
         <label><span>Company name <span class="optional">(if applicable)</span></span><input name="company" autocomplete="organization" maxlength="160" [(ngModel)]="company" [disabled]="busy()"></label>
         <div class="row">
-          <label class="grow"><span>Email <span class="req" aria-hidden="true">*</span></span><input type="email" email name="email" autocomplete="email" maxlength="254" required [ngModel]="email()" (ngModelChange)="email.set($event)" [disabled]="busy()"></label>
-          <label class="grow"><span>Phone @if (contactMethod() === 'phone') { <span class="req" aria-hidden="true">*</span> } @else { <span class="optional">(optional)</span> }</span><input type="tel" name="phone" autocomplete="tel" maxlength="40" [required]="contactMethod() === 'phone'" [ngModel]="phone()" (ngModelChange)="phone.set($event)" [disabled]="busy()"></label>
+          <label class="grow"><span>Email <span class="req" aria-hidden="true">*</span></span><input type="email" email name="email" #emailField="ngModel" autocomplete="email" maxlength="254" required [ngModel]="email()" (ngModelChange)="email.set($event)" [disabled]="busy()">@if (show(emailField)) { <small class="field-error">{{ emailField.errors?.['required'] ? 'Enter your email.' : 'Enter a valid email address, like name@company.com.' }}</small> }</label>
+          <label class="grow"><span>Phone @if (contactMethod() === 'phone') { <span class="req" aria-hidden="true">*</span> } @else { <span class="optional">(optional)</span> }</span><input type="tel" name="phone" autocomplete="tel" maxlength="40" [required]="contactMethod() === 'phone'" #phoneField="ngModel" [ngModel]="phone()" (ngModelChange)="phone.set($event)" [disabled]="busy()">@if (show(phoneField)) { <small class="field-error">Enter a phone number so the lab can call you.</small> }</label>
         </div>
         <fieldset class="contact-method">
           <legend>Preferred contact method <span class="req" aria-hidden="true">*</span></legend>
@@ -66,21 +65,24 @@ export type ContactMethod = 'email' | 'phone';
               <label class="choice"><input type="radio" name="contactMethod" required [value]="option.value" [ngModel]="contactMethod()" (ngModelChange)="contactMethod.set($event)" [disabled]="busy()"><span>{{ option.label }}</span></label>
             }
           </div>
+          @if (submitted() && !contactMethod()) { <small class="field-error">Choose Email or Phone.</small> }
         </fieldset>
         @if (presetLine(); as preset) { <p class="note">Service: {{ preset }}</p> }
         <label><span>Tell us about your project <span class="req" aria-hidden="true">*</span></span>
-          <textarea name="project" rows="6" minlength="10" maxlength="1400" required [ngModel]="project()" (ngModelChange)="project.set($event)" [disabled]="busy()" [placeholder]="projectExample"></textarea>
+          <textarea name="project" rows="6" maxlength="1400" required [attr.aria-invalid]="projectProblem() ? true : null" [ngModel]="project()" (ngModelChange)="project.set($event)" [disabled]="busy()" [placeholder]="projectExample"></textarea>
+          @if (projectProblem(); as problem) { <small class="field-error">{{ problem }}</small> }
         </label>
         @if (newVisitor()) {
           @if (!requireAccount()) {
             <label class="check"><input type="checkbox" name="createAccount" [ngModel]="createAccount()" (ngModelChange)="createAccount.set($event)" [disabled]="busy()"><span>Create a Client Portal account to follow this inquiry, order the service once it's quoted, and download reports</span></label>
           }
           @if (wantsAccount()) {
-            <label><span>Create a password <span class="req" aria-hidden="true">*</span></span><input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="256" required [(ngModel)]="password" [disabled]="busy()"></label>
+            <label><span>Create a password <span class="req" aria-hidden="true">*</span></span><input type="password" name="password" #passwordField="ngModel" autocomplete="new-password" minlength="8" maxlength="256" required [(ngModel)]="password" [disabled]="busy()">@if (show(passwordField)) { <small class="field-error">Choose a password of at least 8 characters.</small> }</label>
           }
           @if (!requireAccount()) { <p class="note">Already a client? <a routerLink="/portal" (click)="done.emit()">Sign in first</a>.</p> }
         }
-        <button class="btn btn-primary" type="submit" [disabled]="busy() || quoteForm.invalid || project().trim().length < 10">{{ busy() ? 'Sending…' : requireAccount() ? 'Register and send my inquiry' : 'Send my inquiry' }} ↗</button>
+        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ busy() ? 'Sending…' : requireAccount() ? 'Register and send my inquiry' : 'Send my inquiry' }} ↗</button>
       </form>
     }
   `,
@@ -107,7 +109,9 @@ export type ContactMethod = 'email' | 'phone';
     .row { display: flex; gap: 12px; }
     .grow { flex: 1; min-width: 0; }
     .note { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.6; }
-    .error { color: #b3261e; font-size: 13px; margin: 0; }
+    .error { color: #b3261e; font-size: 13px; margin: 0; padding: 10px 12px; background: #fdecea; border: 1px solid #f3c1bc; border-radius: 3px; }
+    .field-error { color: #b3261e; font-size: 12px; font-weight: 500; }
+    input.ng-invalid.ng-touched, form.submitted input.ng-invalid, textarea[aria-invalid=true] { border-color: #b3261e; }
     .ref { font-size: 12px; margin-bottom: 14px; overflow-wrap: anywhere; }
     .receipt p { line-height: 1.7; margin-bottom: 12px; }
     button[type=submit] { justify-self: start; }
@@ -133,6 +137,9 @@ export class QuoteForm {
   protected readonly signedIn = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** Set by the first submit attempt: from then on every invalid field shows its message. */
+  protected readonly submitted = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly receipt = signal<{ id: string; status: string } | null>(null);
   protected readonly account = signal<{ email: string } | null>(null);
   protected readonly project = signal('');
@@ -161,6 +168,14 @@ export class QuoteForm {
     if (service) this.prefill({ service, samples: this.presetSamples() });
   }
 
+  protected show(field: NgModel) { return !!field.invalid && (!!field.touched || this.submitted()); }
+
+  protected readonly projectProblem = computed(() => {
+    if (!this.submitted()) return '';
+    const length = this.project().trim().length;
+    return !length ? 'Tell us about your project.' : length < 10 ? `Add a little more detail (at least 10 characters; you have ${length}).` : '';
+  });
+
   protected wantsAccount() { return this.requireAccount() || this.createAccount(); }
 
   /**
@@ -168,7 +183,7 @@ export class QuoteForm {
    * and a service page link carries its service and specimen count.
    */
   prefill({ analysis, material, service, samples }: { analysis?: string; material?: string; service?: string; samples?: number }) {
-    if (this.receipt()) { this.receipt.set(null); this.project.set(''); this.request = undefined; }
+    if (this.receipt()) { this.receipt.set(null); this.project.set(''); this.request = undefined; this.submitted.set(false); }
     this.error.set('');
     const start = [material?.trim(), analysis?.trim()].filter(Boolean).join(' — ');
     if (start && !this.project().trim()) this.project.set(start);
@@ -207,9 +222,19 @@ export class QuoteForm {
 
   clearSecret() { this.password = ''; }
 
-  protected async submit() {
+  protected async submit(form: NgForm) {
     if (this.busy()) return;
-    if (!this.contactMethod()) { this.error.set('Choose email or phone as your preferred contact method.'); return; }
+    this.submitted.set(true);
+    if (form.invalid || !this.contactMethod() || this.project().trim().length < 10) {
+      this.error.set('Please fix the fields marked in red.');
+      // Bring the first problem into view: the dialog may be scrolled past it.
+      setTimeout(() => {
+        const first = this.host.nativeElement.querySelector<HTMLElement>('.field-error')?.closest('label, fieldset')?.querySelector<HTMLElement>('input, textarea');
+        first?.focus();
+        first?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+      return;
+    }
     const preset = this.service();
     const details = {
       ...(preset ? { service: preset.slug, quantity: preset.quantity } : {}),
@@ -226,13 +251,16 @@ export class QuoteForm {
     this.error.set('');
     try {
       const response = await fetch('/api/service-orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...details, ...account, requestId: this.request.id }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Unable to send your inquiry.');
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Unable to send your inquiry. Please try again.');
       this.receipt.set(result.inquiry ?? result.order);
       this.account.set(result.account ?? null);
       if (result.account) { this.newVisitor.set(false); this.signedIn.set(true); this.accountCreated.emit(); }
       this.password = '';
-    } catch (error) { this.error.set(error instanceof Error ? error.message : 'Unable to send your inquiry.'); }
+    } catch (error) {
+      this.error.set(error instanceof Error && error.message !== 'Failed to fetch' ? error.message : 'Unable to send your inquiry. Check your connection and try again.');
+      setTimeout(() => this.host.nativeElement.querySelector('.error')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    }
     finally { this.busy.set(false); }
   }
 }
