@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { CONTACT } from '../../data/site.data';
 
 /**
  * Quotes from client emails kept in the lab's marketing Feedback folder, shown as on the
@@ -25,7 +26,7 @@ export const CUSTOMER_VOICE = [
     <section class="voice" aria-labelledby="customer-voice-title">
       <div class="container">
         <div class="board">
-          <h2 id="customer-voice-title">Customer Voice <em>– “Go Above and Beyond!”</em></h2>
+          <h2 id="customer-voice-title">Customer Voice <span class="dash" aria-hidden="true">–</span> <em class="motto">{{ motto }}</em></h2>
           <ol>
             @for (item of quotes; track item.role; let odd = $odd) {
               <li [class.right]="odd" [attr.data-tone]="item.tone">
@@ -55,7 +56,8 @@ export const CUSTOMER_VOICE = [
       margin: 0 0 2rem; padding: 1.25rem 0 0.6rem; border-bottom: 3px solid #2f5fa7;
       color: #23548f; font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 700; letter-spacing: -0.01em;
     }
-    h2 em { font-size: 0.55em; font-weight: 700; color: var(--ink); text-transform: none; }
+    h2 .dash { font-size: 0.55em; color: var(--ink); margin-inline: 0.15em 0.3em; }
+    h2 em.motto { font-size: 0.6em; text-transform: none; }
     ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.75rem; position: relative; z-index: 1; }
     li { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; max-width: 44rem; }
     li.right { align-items: flex-end; margin-left: auto; text-align: right; }
@@ -90,4 +92,5 @@ export const CUSTOMER_VOICE = [
 })
 export class CustomerVoice {
   protected readonly quotes = CUSTOMER_VOICE;
+  protected readonly motto = CONTACT.tagline;
 }
