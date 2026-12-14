@@ -17,7 +17,7 @@ import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
 import { adminOrderFilesPath, orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
-import { attachment, reportFilesPath, reportTree } from './report-files.mjs';
+import { attachment, reportCount, reportFilesPath, reportTree } from './report-files.mjs';
 import { createFeedbackHandler, publicFeedback } from './feedback.mjs';
 import { createStaticHandler } from './static.mjs';
 const derive = promisify(scrypt);
@@ -104,7 +104,7 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         res.setHeader('Set-Cookie',`hem_session=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0${process.env.NODE_ENV==='production'?'; Secure':''}`);
         return json(200,{ok:true});
       }
-      if (path === '/api/portal' && req.method === 'GET') return json(200,{customer:asCustomer(user),orders:await customerOrders(db,user.id),inquiries:await customerInquiries(db,user.id),subscriptions:await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=?').all(user.id),reports:await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename FROM reports WHERE customer_id=? ORDER BY id DESC').all(user.id)});
+      if (path === '/api/portal' && req.method === 'GET') return json(200,{customer:asCustomer(user),report_count:await reportCount(db,user.id),orders:await customerOrders(db,user.id),inquiries:await customerInquiries(db,user.id),subscriptions:await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=?').all(user.id),reports:await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename FROM reports WHERE customer_id=? ORDER BY id DESC').all(user.id)});
       // The client's report folders and files, read-only.
       if (path === '/api/reports/files' && req.method === 'GET') return json(200,await reportTree(db,user.id,{client:true}));
       if (orderFilesPath.test(path) && req.method === 'POST') return await uploadOrderFiles(req,json,db,user,path);

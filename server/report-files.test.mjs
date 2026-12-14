@@ -71,6 +71,11 @@ for (const backend of backends) test('the lab files reports in folders per clien
     assert.equal((await post(`/api/admin/folders/${sem.id}/move`, admin, { parent_id: batch.id })).status, 400);
     assert.equal((await post(`/api/admin/folders/${batch.id}/rename`, admin, { name: 'Batch 7 – final' })).status, 200);
 
+    // Reports count by folder: SEM-EDX Analysis and 项目 FTIR, nothing loose at the top level (old.pdf moved into Batch 7).
+    assert.equal((await (await get('/api/portal', buyer)).json()).report_count, 2);
+    const listed = await (await get('/api/admin/customers?q=client%40example.com', admin)).json();
+    assert.equal(listed.customers[0].report_count, 2);
+
     // The client sees the same tree, read-only, and downloads only their own files.
     const mine = await (await get('/api/reports/files', buyer)).json();
     assert.equal(mine.folders.length, 3);

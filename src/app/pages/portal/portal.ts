@@ -10,6 +10,7 @@ interface OrderFile { id: number; filename: string; size: number; uploaded_by: '
 const MAX_FILE_MB = 20;
 interface PortalData {
   customer: { name: string; company: string; email: string; isAdmin?: boolean };
+  report_count?: number;
   orders: {id:string;status:string;created_at:string;notes:string;quoted_total?:number|null;items:{name:string;sku:string;quantity:number;demo:number;unit?:string|null}[];files:OrderFile[]}[];
   inquiries?: { id: string; status: string; company: string; phone: string; contact_method: string; project: string; order_id: string | null; created_at: string }[];
   subscriptions: { id: number; service: string; plan: string; status: string; renewal_date: string | null }[];
@@ -116,5 +117,6 @@ export class PortalPage implements OnInit {
     try{const res=await fetch(`/api/orders/${encodeURIComponent(orderId)}/files`,{method:'POST',body});if(res.status===401){this.data.set(null);this.error.set('Your session expired. Please sign in again.');return;}const result=await res.json().catch(()=>({}));if(!res.ok){this.uploadError.set(result.error||'Unable to upload the files.');return;}await this.load();}
     catch{this.uploadError.set('Unable to upload the files. Please try again.');}finally{this.uploading.set(null);picker.value='';}}
   protected inquiryCount() { return (this.data()?.inquiries ?? []).length; }
-  protected readyReports(){return this.data()?.reports.filter(r=>r.status==='Ready'&&r.filename).length || 0;}
+  /** Each service or project folder counts as one report, as does each file outside a folder. */
+  protected readyReports(){return this.data()?.report_count ?? 0;}
 }

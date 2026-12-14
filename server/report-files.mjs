@@ -40,6 +40,18 @@ export function attachment(filename) {
   return `attachment; filename="${ascii}"` + (ascii === name ? '' : `; filename*=UTF-8''${encodeURIComponent(name)}`);
 }
 
+/**
+ * How many reports a client has: each top-level folder (a service or project) counts once,
+ * however many files and subfolders it holds, and each file outside any folder counts once.
+ * Use as a subquery with the customer id as c.id.
+ */
+export const REPORT_COUNT_SQL = `((SELECT CAST(count(*) AS INTEGER) FROM report_folders rf WHERE rf.customer_id=c.id AND rf.parent_id IS NULL)
+  + (SELECT CAST(count(*) AS INTEGER) FROM reports r WHERE r.customer_id=c.id AND r.folder_id IS NULL))`;
+export async function reportCount(db, customerId) {
+  const row = await db.prepare(`SELECT ${REPORT_COUNT_SQL} AS n FROM customers c WHERE c.id=?`).get(customerId);
+  return Number(row?.n ?? 0);
+}
+
 /** Every folder and file of one customer; the browser builds the tree. */
 export async function reportTree(db, customerId, { client = false } = {}) {
   const folders = await db.prepare('SELECT id,parent_id,name,created_at FROM report_folders WHERE customer_id=? ORDER BY name,id').all(customerId);

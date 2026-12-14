@@ -2,7 +2,7 @@ import { mutateAdmin } from './admin-actions.mjs';
 import { isDbEditorPath, serveDbEditor } from './db-editor.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
 import { adminOrderFilesPath, sendOrderFile, uploadOrderFiles } from './order-files.mjs';
-import { adminReportFiles, attachment } from './report-files.mjs';
+import { adminReportFiles, attachment, REPORT_COUNT_SQL } from './report-files.mjs';
 import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, setFeedbackPublished } from './feedback.mjs';
 
 const PAGE_SIZE = 25;
@@ -67,7 +67,7 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
       EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin",
       (SELECT CAST(count(*) AS INTEGER) FROM orders o WHERE o.customer_id=c.id) AS order_count,
       (SELECT CAST(count(*) AS INTEGER) FROM inquiries i WHERE i.customer_id=c.id) AS inquiry_count,
-      (SELECT CAST(count(*) AS INTEGER) FROM reports r WHERE r.customer_id=c.id) AS report_count
+      ${REPORT_COUNT_SQL} AS report_count
       FROM customers c ${where} ORDER BY c.id DESC LIMIT ? OFFSET ?`).all(search, PAGE_SIZE, offset);
     return json(200, { customers: customers.map(asCustomer), total, page, pageSize: PAGE_SIZE });
   }
