@@ -19,6 +19,7 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
         </div>
       </div>
     </section>
+    <app-client-quote [index]="3" />
     <section class="container catalog" aria-label="Laboratory service catalog">
       <div class="filter-bar">
         <label class="search"><span class="sr-only">Search laboratory services</span><input type="search" placeholder="Search techniques, materials or testing needs…" [value]="query()" (input)="query.set($event.target.value)"></label>
@@ -55,7 +56,6 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
         </div>
       </div>
     </section>
-    <app-client-quote [index]="3" />
   `,
   styles: `
     .catalog-hero{background:#e9f1f2;border-bottom:1px solid var(--line);padding:clamp(2.5rem,6vw,5rem) 0}

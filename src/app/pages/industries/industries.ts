@@ -35,6 +35,8 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
       lead="From drilling tools to medical implants, the questions are similar: what is this made of, what went wrong, and does it meet spec. Here is how our SEM/EDS, Micro FT-IR and related services answer them in each industry."
     />
 
+    <app-client-quote [index]="9" />
+
     <section class="lifecycle" aria-labelledby="lifecycle-title">
       <div class="container">
         <span class="eyebrow">Across the product life cycle</span>
@@ -89,8 +91,6 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
         }
       </div>
     </section>
-
-    <app-client-quote [index]="9" />
 
     <app-quote-dialog #quote />
     <app-get-started />

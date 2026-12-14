@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { NgTemplateOutlet } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { ALL_CAPABILITIES, CAPABILITY_VOICE } from '../../data/capabilities';
 import { CUSTOMER_VOICE } from '../../data/customer-voice';
@@ -13,7 +12,7 @@ import { NotFoundPage } from '../not-found/not-found';
 
 @Component({
   selector: 'app-capability-detail-page',
-  imports: [RouterLink, NgTemplateOutlet, PageHeader, CtaBand, NotFoundPage, ClientQuote],
+  imports: [RouterLink, PageHeader, CtaBand, NotFoundPage, ClientQuote],
   template: `
     @if (capability(); as t) {
       <app-page-header
@@ -26,6 +25,8 @@ import { NotFoundPage } from '../not-found/not-found';
           @if (t.partner) { <span class="tag partner">Partner service: provided through HEM’s partner laboratory</span> }
         </span>
       </app-page-header>
+
+      <app-client-quote [index]="voiceIndex()" />
 
       @if (detail(); as d) {
         <div class="container doc">
@@ -139,7 +140,6 @@ import { NotFoundPage } from '../not-found/not-found';
               }
               @if (d.casesDraft) { <p class="draft">[Draft: confirm] {{ d.casesDraft }}</p> }
             </section>
-            <ng-container [ngTemplateOutlet]="voiceTpl" />
           </article>
         </div>
       } @else {
@@ -148,7 +148,6 @@ import { NotFoundPage } from '../not-found/not-found';
             <p>A detailed page for this technique, with standard methods, sample types, materials, HEM’s equipment and case examples, is being prepared. In the meantime, contact the lab to discuss your samples and the scope of testing.</p>
           </div>
           <p class="draft">[Draft: confirm] Detailed write-up to come.</p>
-          <ng-container [ngTemplateOutlet]="voiceTpl" />
           @if (service(); as s) {
             <p><a class="btn btn-outline" [routerLink]="['/services', s.slug]">See the {{ s.short }} service page</a></p>
           }
@@ -171,9 +170,6 @@ import { NotFoundPage } from '../not-found/not-found';
       <app-not-found-page />
     }
 
-  <ng-template #voiceTpl>
-    <app-client-quote [index]="voiceIndex()" [wrapped]="false" />
-  </ng-template>
   `,
   styles: `
     .head-tags{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}

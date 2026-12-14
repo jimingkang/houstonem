@@ -24,6 +24,8 @@ import { ClientQuote, SERVICE_QUOTE } from '../../shared/client-quote';
         [parent]="{ label: 'Services', link: '/services' }"
       />
 
+      <app-client-quote [index]="quoteIndex()" />
+
       <section class="section">
         <div class="container detail-layout">
           <div class="stack">
@@ -121,8 +123,6 @@ import { ClientQuote, SERVICE_QUOTE } from '../../shared/client-quote';
           </ul>
         </div>
       </section>
-
-      <app-client-quote [index]="quoteIndex()" />
 
       <app-cta-band />
     } @else {
