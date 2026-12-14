@@ -8,11 +8,12 @@ import { CAPABILITY_DETAILS } from '../../data/capability-details';
 import { SERVICES } from '../../data/site.data';
 import { PageHeader } from '../../shared/page-header';
 import { CtaBand } from '../../shared/cta-band';
+import { ClientQuote } from '../../shared/client-quote';
 import { NotFoundPage } from '../not-found/not-found';
 
 @Component({
   selector: 'app-capability-detail-page',
-  imports: [RouterLink, NgTemplateOutlet, PageHeader, CtaBand, NotFoundPage],
+  imports: [RouterLink, NgTemplateOutlet, PageHeader, CtaBand, NotFoundPage, ClientQuote],
   template: `
     @if (capability(); as t) {
       <app-page-header
@@ -171,14 +172,7 @@ import { NotFoundPage } from '../not-found/not-found';
     }
 
   <ng-template #voiceTpl>
-    @if (voice(); as v) {
-      <aside class="voice" aria-label="Client feedback">
-        <span class="eyebrow">Client feedback</span>
-        <blockquote><p>{{ v.quote }}</p></blockquote>
-        <p class="who">— {{ v.role }}</p>
-        <a routerLink="/feedback" class="more">More client voices →</a>
-      </aside>
-    }
+    <app-client-quote [index]="voiceIndex()" [wrapped]="false" />
   </ng-template>
   `,
   styles: `
@@ -224,12 +218,6 @@ import { NotFoundPage } from '../not-found/not-found';
     .related a{display:flex;flex-direction:column;gap:.2rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--background);text-decoration:none;color:var(--ink);font-size:.92rem}
     .related a:hover{border-color:var(--primary)}
     .related .mono{font-size:.7rem;text-transform:uppercase;color:var(--primary)}
-    .voice{display:grid;gap:.6rem;padding:1.5rem 1.6rem;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--radius)}
-    .voice blockquote{margin:0;font-size:1.1rem;line-height:1.55;font-style:italic;color:var(--ink)}
-    .voice blockquote p{margin:0;white-space:pre-line}
-    .voice blockquote p::before{content:'“'}.voice blockquote p::after{content:'”'}
-    .voice .who{margin:0;font-size:.88rem;font-weight:600;color:var(--primary)}
-    .voice .more{font-size:.85rem;color:var(--primary);text-decoration:none;width:fit-content}.voice .more:hover{text-decoration:underline}
     @media print{.on-page,.related,app-cta-band{display:none}.doc{display:block}}
   `,
 })
@@ -242,10 +230,10 @@ export class CapabilityDetailPage {
     const slug = this.capability()?.service;
     return slug ? SERVICES.find((s) => s.slug === slug) : undefined;
   });
-  protected readonly voice = computed(() => {
+  protected readonly voiceIndex = computed(() => {
     const slug = this.slug();
     const i = CAPABILITY_VOICE[slug] ?? ALL_CAPABILITIES.findIndex((c) => c.slug === slug);
-    return CUSTOMER_VOICE[Math.max(0, i) % CUSTOMER_VOICE.length];
+    return Math.max(0, i) % CUSTOMER_VOICE.length;
   });
   protected readonly related = computed(() => {
     const t = this.capability();
