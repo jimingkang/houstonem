@@ -11,7 +11,7 @@ One command starts both the Angular dev server and the API:
 npm run dev
 ```
 
-Open http://localhost:3000. Angular proxies `/api` to the API on port 3001. Restart the development server after changing proxy configuration. The portal is at `/portal`.
+Open http://localhost:3000. One Node server on that port serves both the site and `/api`, the same way `npm start` does; there is no separate API port. Angular rebuilds the site into `.dev-dist` whenever a file changes: reload the browser to see the change. Set `PORT` to use another port. The portal is at `/portal`.
 
 ## Production
 

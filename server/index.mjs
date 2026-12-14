@@ -29,7 +29,7 @@ function asCustomer(user) {
 export function createPortalServer(db = openDatabase(), options = {}) {
   const chat = createChatHandler(options.chat);
   const submitFeedback = createFeedbackHandler();
-  const site = options.staticDir ? createStaticHandler(options.staticDir) : null;
+  const site = options.staticDir ? createStaticHandler(options.staticDir, { noCache: process.env.STATIC_NO_CACHE === '1' }) : null;
   const attempts = new Map();
   // Limits how many new accounts one address can open through quote requests.
   const signupAttempts = new Map();

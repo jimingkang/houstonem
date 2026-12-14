@@ -17,7 +17,8 @@ node_modules
 # Private portal database and customer files
 server/data/
 
-# Angular build cache
+# Angular build cache and the npm run dev build
+/.dev-dist/
 /.angular/cache/
 
 # Local source images and scratch files (not part of the site)

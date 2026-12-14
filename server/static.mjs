@@ -10,7 +10,7 @@ const types = {
 };
 
 // Serves the built Angular site; unknown paths fall back to index.html so client-side routes work on reload.
-export function createStaticHandler(directory = resolve('dist/houston-em')) {
+export function createStaticHandler(directory = resolve('dist/houston-em'), { noCache = false } = {}) {
   const root = resolve(directory);
   const index = join(root, 'index.html');
   return (req, res, pathname) => {
@@ -31,7 +31,7 @@ export function createStaticHandler(directory = resolve('dist/houston-em')) {
     res.writeHead(200, {
       'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream',
       'Content-Length': stat.size,
-      'Cache-Control': file === index ? 'no-cache' : hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+      'Cache-Control': noCache || file === index ? 'no-cache' : hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
     });
     if (req.method === 'HEAD') return res.end();
     createReadStream(file).pipe(res);
