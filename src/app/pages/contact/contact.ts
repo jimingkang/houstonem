@@ -18,13 +18,6 @@ import { QuoteForm } from '../../shared/quote-form';
       [withAside]="true"
     >
       <div class="card lab-card" pageHeaderAside>
-        <a class="booking" [href]="bookingUrl" target="_blank" rel="noopener">
-          <svg class="booking-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="5" width="20" height="19" rx="3"/><path d="M3 11h20M8 3v4M18 3v4"/>
-            <circle cx="24" cy="20" r="3.2" fill="currentColor" stroke="none"/><path d="M18.5 30c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5" fill="currentColor" stroke="none"/>
-          </svg>
-          <span>Book a time to e-meet with PhD Expert at HEM now!<small>Opens Microsoft Bookings in a new tab</small></span>
-        </a>
         <span class="eyebrow">Lab</span>
         <dl class="info">
           <div>
@@ -40,6 +33,13 @@ import { QuoteForm } from '../../shared/quote-form';
             <dd>{{ contact.address }}<br />{{ contact.city }}</dd>
           </div>
         </dl>
+        <a class="booking" [href]="bookingUrl" target="_blank" rel="noopener">
+          <svg class="booking-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2.5" y="4" width="15" height="14" rx="2.5"/><path d="M2.5 8.5h15M6.5 2.5v3M13.5 2.5v3"/>
+            <circle cx="18" cy="15" r="2.3" fill="currentColor" stroke="none"/><path d="M14 22c.4-2.4 2-3.6 4-3.6s3.6 1.2 4 3.6z" fill="currentColor" stroke="none"/>
+          </svg>
+          Book a time with me<span class="sr-only"> (opens Microsoft Bookings in a new tab)</span>
+        </a>
       </div>
     </app-page-header>
 
@@ -63,24 +63,9 @@ import { QuoteForm } from '../../shared/quote-form';
   `,
   styles: `
     .alt { margin-top: 18px; font-size: 13px; }
-    .booking {
-      display: flex;
-      align-items: center;
-      gap: 0.875rem;
-      margin-bottom: 1.5rem;
-      padding: 0.875rem 1rem;
-      border-radius: var(--radius);
-      background: var(--primary);
-      color: #fff;
-      font-weight: 600;
-      line-height: 1.35;
-      text-decoration: none;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
-    }
-    .booking:hover { text-decoration: none; filter: brightness(1.08); }
-    .booking:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-    .booking small { display: block; margin-top: 0.2rem; font-size: 0.75rem; font-weight: 400; opacity: 0.85; }
-    .booking-icon { width: 2.25rem; height: 2.25rem; flex: none; }
+    .booking { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 1.25rem; color: #2f5bd3; font-weight: 500; text-decoration: none; }
+    .booking:hover { text-decoration: underline; }
+    .booking-icon { width: 1.5rem; height: 1.5rem; flex: none; color: #2f5bd3; }
     .form {
       gap: 1.25rem;
       max-width: 56rem;
