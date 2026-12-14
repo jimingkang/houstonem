@@ -8,6 +8,20 @@ import { GetStarted } from '../../shared/get-started';
 import { CtaBand } from '../../shared/cta-band';
 import { ClientQuote } from '../../shared/client-quote';
 
+import { ALL_CAPABILITIES } from '../../data/capabilities';
+
+const CAPABILITY_SHORT = new Map(ALL_CAPABILITIES.map((c) => [c.slug, c.short]));
+
+/** HEM supports a product through its whole life cycle; each stage links to the capabilities used there. */
+const LIFECYCLE = [
+  { stage: 'Design', line: 'Material selection, prototype characterization and benchmarking against competitor parts.', links: ['sem', 'ftir', 'xrd'] },
+  { stage: 'Procurement', line: 'Incoming material and supplier verification: composition, grade and microstructure checked against specification.', links: ['eds', 'spark-oes', 'metallography'] },
+  { stage: 'Production', line: 'Process support: coating thickness, welds, heat treatment and contamination on the line.', links: ['coating-analysis', 'hardness-metals', 'contaminant-analysis'] },
+  { stage: 'Quality', line: 'Specification conformance, lot-to-lot comparison and nonconformance investigations.', links: ['quality-investigations', 'sem-eds-particle', 'tensile-metals'] },
+  { stage: 'Technical services', line: 'Expert support for your customers and field teams: corrosion, deposits and data they can act on.', links: ['corrosion-analysis', 'geological-core-analysis', 'forensic-litigation'] },
+  { stage: 'Post-mortem analysis', line: 'When a part fails in service: fracture, corrosion and contamination evidence traced to a root cause.', links: ['metallurgical-failure-analysis', 'polymer-failure-analysis', 'corrosion-analysis'] },
+];
+
 const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.title]));
 
 @Component({
@@ -20,6 +34,28 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
       crumb="Industries"
       lead="From drilling tools to medical implants, the questions are similar: what is this made of, what went wrong, and does it meet spec. Here is how our SEM/EDS, Micro FT-IR and related services answer them in each industry."
     />
+
+    <section class="lifecycle" aria-labelledby="lifecycle-title">
+      <div class="container">
+        <span class="eyebrow">Across the product life cycle</span>
+        <h2 id="lifecycle-title">From design to post-mortem, one lab for every stage</h2>
+        <p class="lc-lead">HEM’s services cover the full life cycle of a product: from design, through procurement, production and quality, to technical services and post-mortem analysis when something fails in the field. The same instruments and the same scientists follow your material from the first prototype to the last failed part, so every answer builds on the one before.</p>
+        <ol class="stages">
+          @for (s of lifecycle; track s.stage; let i = $index) {
+            <li>
+              <span class="dot mono" aria-hidden="true">{{ i + 1 }}</span>
+              <h3>{{ s.stage }}</h3>
+              <p>{{ s.line }}</p>
+              <ul aria-label="Capabilities used">
+                @for (slug of s.links; track slug) {
+                  <li><a [routerLink]="['/capabilities', slug]">{{ capabilityShort(slug) }}</a></li>
+                }
+              </ul>
+            </li>
+          }
+        </ol>
+      </div>
+    </section>
 
     <nav class="container jump" aria-label="Industries on this page">
       @for (industry of industries; track industry.slug) {
@@ -61,6 +97,26 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
     <app-cta-band />
   `,
   styles: `
+    .lifecycle { padding-block: 3rem 1rem; }
+    .lifecycle h2 { font-size: clamp(1.5rem, 3.2vw, 2.2rem); margin: .6rem 0 .8rem; max-width: 30ch; }
+    .lc-lead { color: var(--muted); max-width: 70ch; margin: 0 0 2rem; }
+    .stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; counter-reset: s; }
+    .stages > li { position: relative; display: grid; gap: .45rem; align-content: start; padding: 0 0 0 3.25rem; }
+    .stages > li::before { content: ''; position: absolute; left: 1.05rem; top: 2.4rem; bottom: -1.25rem; width: 2px; background: color-mix(in srgb, var(--primary) 35%, transparent); }
+    .stages > li:last-child::before { display: none; }
+    .dot { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 700; font-size: .95rem; }
+    .stages > li:last-child .dot { background: var(--deep); }
+    .stages h3 { font-size: 1.05rem; margin: .35rem 0 0; }
+    .stages p { margin: 0; font-size: .88rem; color: var(--muted); }
+    .stages ul { list-style: none; margin: .2rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+    .stages ul a { display: inline-block; padding: .2rem .55rem; border: 1px solid var(--line); border-radius: 999px; font-size: .72rem; color: var(--primary); background: var(--surface); text-decoration: none; }
+    .stages ul a:hover { border-color: var(--primary); }
+    @media (min-width: 1000px) {
+      .stages { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem; }
+      .stages > li { padding: 3.2rem 0 0; }
+      .stages > li::before { left: 2.4rem; right: -1rem; top: 1.05rem; bottom: auto; width: auto; height: 2px; }
+      .dot { top: 0; }
+    }
     .jump { display: flex; flex-wrap: wrap; gap: .5rem; padding-block: 1.5rem 0; }
     .chip { padding: .45rem .85rem; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: .85rem; text-decoration: none; }
     .chip:hover { border-color: var(--primary); color: var(--primary); }
@@ -85,5 +141,7 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
 })
 export class IndustriesPage {
   protected readonly industries = INDUSTRIES;
+  protected readonly lifecycle = LIFECYCLE;
+  protected capabilityShort(slug: string) { return CAPABILITY_SHORT.get(slug) ?? slug; }
   protected serviceName(slug: string) { return SERVICE_NAMES.get(slug) ?? slug; }
 }
