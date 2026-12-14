@@ -250,6 +250,20 @@ export const CAPABILITY_OUTREACH = {
   draft: 'Outreach content to come: add the programs, talks, school visits or student projects HEM wants to show here.',
 };
 
+/**
+ * Which Customer Voice quote (index into CUSTOMER_VOICE) each capability page shows.
+ * Quotes are matched to the field where one fits (metallurgy, rubber, pipe, reservoir);
+ * the rest are spread evenly. The quote is general client feedback about HEM, not a
+ * statement about that particular technique.
+ */
+export const CAPABILITY_VOICE: Record<string, number> = {
+  sem: 10, eds: 3, 'fib-sem': 0, ftir: 2, raman: 1, xrd: 9, metallography: 11, 'metallurgical-failure-analysis': 6,
+  'hardness-metals': 11, charpy: 4, 'tensile-metals': 4, 'corrosion-analysis': 4, 'polymer-failure-analysis': 2,
+  'shore-hardness': 2, 'polymer-mechanical': 7, dma: 1, 'contaminant-analysis': 8, 'geological-core-analysis': 9,
+  'quality-investigations': 8, 'drilling-cutters': 7, 'coating-analysis': 3, 'forensic-litigation': 5,
+  'sputter-coating': 10, 'phase-analysis': 6, 'microbiological-mic': 4,
+};
+
 export const ALL_CAPABILITIES: (Capability & { category: CapabilityCategory })[] = CAPABILITY_CATEGORIES.flatMap((category) =>
   category.items.map((item) => ({ ...item, category })),
 );

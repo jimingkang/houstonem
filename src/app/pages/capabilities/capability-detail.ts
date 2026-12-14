@@ -1,7 +1,9 @@
 import { Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
 import { Title } from '@angular/platform-browser';
-import { ALL_CAPABILITIES } from '../../data/capabilities';
+import { ALL_CAPABILITIES, CAPABILITY_VOICE } from '../../data/capabilities';
+import { CUSTOMER_VOICE } from '../../data/customer-voice';
 import { CAPABILITY_DETAILS } from '../../data/capability-details';
 import { SERVICES } from '../../data/site.data';
 import { PageHeader } from '../../shared/page-header';
@@ -10,7 +12,7 @@ import { NotFoundPage } from '../not-found/not-found';
 
 @Component({
   selector: 'app-capability-detail-page',
-  imports: [RouterLink, PageHeader, CtaBand, NotFoundPage],
+  imports: [RouterLink, NgTemplateOutlet, PageHeader, CtaBand, NotFoundPage],
   template: `
     @if (capability(); as t) {
       <app-page-header
@@ -136,6 +138,7 @@ import { NotFoundPage } from '../not-found/not-found';
               }
               @if (d.casesDraft) { <p class="draft">[Draft: confirm] {{ d.casesDraft }}</p> }
             </section>
+            <ng-container [ngTemplateOutlet]="voiceTpl" />
           </article>
         </div>
       } @else {
@@ -144,6 +147,7 @@ import { NotFoundPage } from '../not-found/not-found';
             <p>A detailed page for this technique, with standard methods, sample types, materials, HEM’s equipment and case examples, is being prepared. In the meantime, contact the lab to discuss your samples and the scope of testing.</p>
           </div>
           <p class="draft">[Draft: confirm] Detailed write-up to come.</p>
+          <ng-container [ngTemplateOutlet]="voiceTpl" />
           @if (service(); as s) {
             <p><a class="btn btn-outline" [routerLink]="['/services', s.slug]">See the {{ s.short }} service page</a></p>
           }
@@ -165,6 +169,17 @@ import { NotFoundPage } from '../not-found/not-found';
     } @else {
       <app-not-found-page />
     }
+
+  <ng-template #voiceTpl>
+    @if (voice(); as v) {
+      <aside class="voice" aria-label="Client feedback">
+        <span class="eyebrow">Client feedback</span>
+        <blockquote><p>{{ v.quote }}</p></blockquote>
+        <p class="who">— {{ v.role }}</p>
+        <a routerLink="/feedback" class="more">More client voices →</a>
+      </aside>
+    }
+  </ng-template>
   `,
   styles: `
     .head-tags{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
@@ -209,6 +224,12 @@ import { NotFoundPage } from '../not-found/not-found';
     .related a{display:flex;flex-direction:column;gap:.2rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--background);text-decoration:none;color:var(--ink);font-size:.92rem}
     .related a:hover{border-color:var(--primary)}
     .related .mono{font-size:.7rem;text-transform:uppercase;color:var(--primary)}
+    .voice{display:grid;gap:.6rem;padding:1.5rem 1.6rem;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--radius)}
+    .voice blockquote{margin:0;font-size:1.1rem;line-height:1.55;font-style:italic;color:var(--ink)}
+    .voice blockquote p{margin:0;white-space:pre-line}
+    .voice blockquote p::before{content:'“'}.voice blockquote p::after{content:'”'}
+    .voice .who{margin:0;font-size:.88rem;font-weight:600;color:var(--primary)}
+    .voice .more{font-size:.85rem;color:var(--primary);text-decoration:none;width:fit-content}.voice .more:hover{text-decoration:underline}
     @media print{.on-page,.related,app-cta-band{display:none}.doc{display:block}}
   `,
 })
@@ -220,6 +241,11 @@ export class CapabilityDetailPage {
   protected readonly service = computed(() => {
     const slug = this.capability()?.service;
     return slug ? SERVICES.find((s) => s.slug === slug) : undefined;
+  });
+  protected readonly voice = computed(() => {
+    const slug = this.slug();
+    const i = CAPABILITY_VOICE[slug] ?? ALL_CAPABILITIES.findIndex((c) => c.slug === slug);
+    return CUSTOMER_VOICE[Math.max(0, i) % CUSTOMER_VOICE.length];
   });
   protected readonly related = computed(() => {
     const t = this.capability();
