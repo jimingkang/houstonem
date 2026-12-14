@@ -260,7 +260,17 @@ export class AdminPage implements OnInit {
   /** Which database the live site uses, so staff can check it without reading server logs. */
   protected readonly database = signal<{ database: { label: string }; counts: { customers: number; reports: number; inquiries: number; feedback: number } } | null>(null);
 
-  ngOnInit() { void this.load(1); void this.loadDatabase(); }
+  async ngOnInit() {
+    // Check the sign-in first: a logged-out visitor sees the sign-in prompt without 401s in the console.
+    try {
+      const session = await fetch('/api/session');
+      const customer = session.ok ? (await session.json()).customer : undefined;
+      if (customer === null) { this.access.set('anonymous'); this.loading.set(false); return; }
+      if (customer && !customer.isAdmin) { this.access.set('forbidden'); this.loading.set(false); return; }
+    } catch { /* fall through: load() reports the problem */ }
+    void this.load(1);
+    void this.loadDatabase();
+  }
 
   private async loadDatabase() {
     try {

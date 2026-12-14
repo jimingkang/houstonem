@@ -96,7 +96,10 @@ export class PortalPage implements OnInit {
   protected readonly justRegistered = signal(false);
   protected async registered(){ this.justRegistered.set(true); await this.load(); }
   async ngOnInit(){try{await this.load();}finally{this.loading.set(false);}}
-  protected async load(){try{const res=await fetch('/api/portal');if(res.status===401){this.data.set(null);return;}if(!res.ok)throw Error();const portal: PortalData=await res.json();if(portal.customer.isAdmin){await this.router.navigateByUrl('/admin',{replaceUrl:true});return;}this.data.set(portal);}catch{this.error.set('Unable to connect to the laboratory. Please try again shortly.');}}
+  protected async load(){try{
+    // Ask who is signed in first, so a logged-out visitor gets the sign-in form without a 401 in the console.
+    const session=await fetch('/api/session');if(session.ok&&!(await session.json()).customer){this.data.set(null);return;}
+    const res=await fetch('/api/portal');if(res.status===401){this.data.set(null);return;}if(!res.ok)throw Error();const portal: PortalData=await res.json();if(portal.customer.isAdmin){await this.router.navigateByUrl('/admin',{replaceUrl:true});return;}this.data.set(portal);}catch{this.error.set('Unable to connect to the laboratory. Please try again shortly.');}}
   protected async login(){if(this.busy())return;this.busy.set(true);this.error.set('');try{const res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:this.email,password:this.password})});const result=await res.json();if(!res.ok){this.error.set(result.error);return;}this.password='';await this.load();}catch{this.error.set('Unable to sign in. Please try again shortly.');}finally{this.busy.set(false);}}
   protected async logout(){this.busy.set(true);this.error.set('');try{const res=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!res.ok&&res.status!==401)throw Error();this.data.set(null);this.query='';}catch{this.error.set('Unable to sign out. Please try again.');}finally{this.busy.set(false);}}
   protected readonly openOrder=signal<string|null>(null); protected readonly uploading=signal<string|null>(null); protected readonly uploadError=signal(''); protected uploadErrorFor='';
