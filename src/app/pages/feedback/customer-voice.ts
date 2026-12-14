@@ -16,6 +16,7 @@ export const CUSTOMER_VOICE = [
   { role: 'Quality Engineer of a Major HVAC Manufacturer', quote: 'That is great information and research, providing a clear answer to our questions with all references!\nThank you very much for your quick response, time, and great support.\nI truly appreciate it!', tone: 'sky', style: '' },
   { role: 'Senior Reservoir Engineer of an International Testing & Inspection Company', quote: 'Thank you so much, Shawn. I appreciate all your support in our projects, and clients are happy with your data.', tone: 'gold', style: '' },
   { role: 'Principal of an Analytical Consulting Firm', quote: 'Thank you for your detailed report.\nYour work compares favorably to the Microscopy Section during my time at [a major oil company’s R&D center]. It is a pleasure working with you and your team.', tone: 'slate', style: '' },
+  { role: 'Executive of a Metallurgy Consulting Group', quote: 'Wanted to let you all know that we really appreciate all your hard work and every outcome we have seen from your lab has helped us communicate metallurgy to our clients and vendors.\nI am very glad I found you.', tone: 'green', style: '' },
 ] as const;
 
 @Component({
