@@ -163,7 +163,7 @@ export async function startServer() {
     process.exit(1);
   }
   // One process serves both the built site and /api. Hosts such as PocketBay set PORT and need 0.0.0.0.
-  const port = Number(process.env.PORT || 3001), host = process.env.HOST || '0.0.0.0';
+  const port = Number(process.env.PORT || 3000), host = process.env.HOST || '0.0.0.0';
   const server=createPortalServer(db,{staticDir:process.env.STATIC_DIR ?? 'dist/houston-em',databaseInfo:info});
   server.listen(port,host,()=>console.log(`Houston EM site and API listening on http://${host}:${port}`));
   return server;

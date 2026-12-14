@@ -20,7 +20,7 @@ npm run build
 npm start
 ```
 
-`npm start` runs one Node process that serves the built site from `dist/houston-em` and the `/api` endpoints on the same port. It listens on `PORT` (default 3001) and `HOST` (default `0.0.0.0`), runs with `NODE_ENV=production` (no test account, secure cookies), and stores SQLite in `DATA_DIR`, else `POCKETBAY_DATA_DIR`, else `server/data`.
+`npm start` runs one Node process that serves the built site from `dist/houston-em` and the `/api` endpoints on the same port. It listens on `PORT` (default 3000) and `HOST` (default `0.0.0.0`), runs with `NODE_ENV=production` (no test account, secure cookies), and stores SQLite in `DATA_DIR`, else `POCKETBAY_DATA_DIR`, else `server/data`.
 
 SQLite is initialized automatically at `server/data/portal.sqlite`. Set `DATA_DIR` to change its directory. Private reports are stored as BLOBs in SQLite and are never served from the public folder. Back up the database using SQLite's backup tools (including WAL handling); do not copy a live database file alone.
 
