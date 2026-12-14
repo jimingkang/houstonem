@@ -20,7 +20,7 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
   // Which database the live site uses (never the password), shown on the admin page.
   if (url.pathname === '/api/admin/status') {
     const counts = {};
-    for (const table of ['customers', 'orders', 'inquiries', 'feedback']) counts[table] = Number((await db.prepare(`SELECT count(*) AS n FROM ${table}`).get()).n);
+    for (const table of ['customers', 'reports', 'inquiries', 'feedback']) counts[table] = Number((await db.prepare(`SELECT count(*) AS n FROM ${table}`).get()).n);
     return json(200, { database: databaseInfo ?? { kind: 'unknown', label: 'not reported' }, counts });
   }
 
@@ -64,7 +64,8 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
     const customers = await db.prepare(`SELECT c.id,c.name,c.email,c.company,
       EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin",
       (SELECT CAST(count(*) AS INTEGER) FROM orders o WHERE o.customer_id=c.id) AS order_count,
-      (SELECT CAST(count(*) AS INTEGER) FROM inquiries i WHERE i.customer_id=c.id) AS inquiry_count
+      (SELECT CAST(count(*) AS INTEGER) FROM inquiries i WHERE i.customer_id=c.id) AS inquiry_count,
+      (SELECT CAST(count(*) AS INTEGER) FROM reports r WHERE r.customer_id=c.id) AS report_count
       FROM customers c ${where} ORDER BY c.id DESC LIMIT ? OFFSET ?`).all(search, PAGE_SIZE, offset);
     return json(200, { customers: customers.map(asCustomer), total, page, pageSize: PAGE_SIZE });
   }
@@ -99,6 +100,25 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
     const inquiries = await db.prepare(`SELECT i.id,i.customer_id,i.status,i.contact_name,i.contact_email,i.company,i.phone,i.contact_method,i.project,i.order_id,i.created_at ${from}
       ORDER BY i.created_at DESC,i.id DESC LIMIT ? OFFSET ?`).all(search, PAGE_SIZE, offset);
     return json(200, { inquiries, total, page, pageSize: PAGE_SIZE });
+  }
+
+  if (url.pathname === '/api/admin/reports') {
+    const customerId = Number(url.searchParams.get('customerId'));
+    const byCustomer = Number.isSafeInteger(customerId) && customerId > 0;
+    const from = `FROM reports r JOIN customers c ON c.id=r.customer_id
+      WHERE lower(COALESCE(r.title,'') || ' ' || COALESCE(r.sample_id,'') || ' ' || COALESCE(r.analysis,'') || ' ' || COALESCE(r.filename,'') || ' ' || c.name || ' ' || c.email || ' ' || COALESCE(c.company,'')) LIKE ? ESCAPE '!'${byCustomer ? ' AND r.customer_id=?' : ''}`;
+    const args = byCustomer ? [search, customerId] : [search];
+    const { total } = await db.prepare('SELECT CAST(count(*) AS INTEGER) AS total ' + from).get(...args);
+    const reports = await db.prepare(`SELECT r.id,r.customer_id,r.title,r.sample_id,r.analysis,r.status,r.issued_at,r.filename,r.content IS NOT NULL AS has_file,
+      c.name AS customer_name,c.email AS customer_email,c.company AS customer_company ${from}
+      ORDER BY r.id DESC LIMIT ? OFFSET ?`).all(...args, PAGE_SIZE, offset);
+    return json(200, { reports: reports.map(({ customer_email, ...report }) => ({ ...report, customer_email: asCustomer({ email: customer_email }).email })), total, page, pageSize: PAGE_SIZE });
+  }
+
+  // Every customer by name, for choosing who a report belongs to.
+  if (url.pathname === '/api/admin/customer-options') {
+    const customers = await db.prepare('SELECT id,name,email,company FROM customers ORDER BY name LIMIT 2000').all();
+    return json(200, { customers: customers.map(asCustomer).map(({ id, name, email, company }) => ({ id, name, email, company })) });
   }
 
   return json(404, { error: 'Not found.' });

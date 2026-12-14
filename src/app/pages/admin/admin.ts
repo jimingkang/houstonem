@@ -4,7 +4,9 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { formatUsd } from '../../data/service-pricing';
 
-type Customer = { id: number; name: string; email: string; company: string; isAdmin: boolean; portalAccount: boolean; order_count: number; inquiry_count?: number };
+type Customer = { id: number; name: string; email: string; company: string; isAdmin: boolean; portalAccount: boolean; order_count: number; inquiry_count?: number; report_count?: number };
+type ReportRow = { id: number; customer_id: number; title: string; sample_id: string; analysis: string; status: string; issued_at: string | null; filename: string; has_file: boolean | number; customer_name: string; customer_email: string; customer_company: string };
+type CustomerOption = { id: number; name: string; email: string; company: string };
 type Order = {
   id: string; customer_id: number; customer_name: string; status: string; created_at: string; subtotal_cents: number;
   shipping_name: string; shipping_email: string; shipping_address: string; notes: string;
@@ -40,18 +42,18 @@ type CustomerProfile = {
         <nav aria-label="Administration sections" class="switcher">
           <button type="button" [attr.aria-pressed]="view() === 'customers'" (click)="switchTo('customers')">Customers</button>
           <button type="button" [attr.aria-pressed]="view() === 'inquiries'" (click)="switchTo('inquiries')">Inquiries</button>
-          <button type="button" [attr.aria-pressed]="view() === 'orders'" (click)="switchTo('orders')">Services</button>
+          <button type="button" [attr.aria-pressed]="view() === 'reports'" (click)="switchTo('reports')">Reports</button>
           <button type="button" [attr.aria-pressed]="view() === 'feedback'" (click)="switchTo('feedback')">Feedback</button>
           <a class="db-link" routerLink="/admin/db">Accounts &amp; database ↗</a>
         </nav>
         @if (!profileCustomer()) { <form class="search" (ngSubmit)="search()">
-          <label><span class="sr-only">Search {{ view() }}</span><input name="query" type="search" [(ngModel)]="query" maxlength="120" [placeholder]="view() === 'customers' ? 'Search by name, email or company' : view() === 'inquiries' ? 'Search by inquiry ID, contact, status or project' : view() === 'feedback' ? 'Search by name, company, email or comments' : 'Search by service ID, contact or status'"></label>
+          <label><span class="sr-only">Search {{ view() }}</span><input name="query" type="search" [(ngModel)]="query" maxlength="120" [placeholder]="view() === 'customers' ? 'Search by name, email or company' : view() === 'inquiries' ? 'Search by inquiry ID, contact, status or project' : view() === 'feedback' ? 'Search by name, company, email or comments' : view() === 'reports' ? 'Search by report title, project ID, analysis or customer' : 'Search by service ID, contact or status'"></label>
           <button type="submit" class="btn btn-primary">Search</button>
         </form> }
         @if (customerFilter(); as customer) {
           <p class="filter">Services for {{ customer.name }} (#{{ customer.id }}) <button type="button" class="text-link" (click)="switchTo('orders')">Clear customer filter</button></p>
         }
-        @if (database(); as db) { <p class="db-status">Database: {{ db.database.label }} · {{ db.counts.customers }} customers, {{ db.counts.orders }} services, {{ db.counts.inquiries }} inquiries, {{ db.counts.feedback }} feedback</p> }
+        @if (database(); as db) { <p class="db-status">Database: {{ db.database.label }} · {{ db.counts.customers }} customers, {{ db.counts.reports }} reports, {{ db.counts.inquiries }} inquiries, {{ db.counts.feedback }} feedback</p> }
         @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
         @if (actionError()) { <p class="error" role="alert">{{ actionError() }}</p> }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
@@ -90,10 +92,34 @@ type CustomerProfile = {
           <p class="meta" role="status">{{ total() }} {{ view() === 'orders' ? 'services' : view() === 'feedback' ? (total() === 1 ? 'feedback entry' : 'feedback entries') : view() }} found@if (view() === 'feedback' && average() !== null) { · average rating {{ average()!.toFixed(1) }} / 5 }</p>
           @if (view() === 'customers') {
             <div class="table-scroll"><table>
-              <thead><tr><th scope="col">Customer</th><th scope="col">Account email</th><th scope="col">Company</th><th scope="col">Type</th><th scope="col">Inquiries</th></tr></thead>
+              <thead><tr><th scope="col">Customer</th><th scope="col">Account email</th><th scope="col">Company</th><th scope="col">Type</th><th scope="col">Inquiries</th><th scope="col">Reports</th></tr></thead>
               <tbody>@for (customer of customers(); track customer.id) {
-                <tr><td><button type="button" class="text-link" (click)="openCustomer(customer)" [attr.aria-label]="'View customer record for ' + customer.name">{{ customer.name }}</button><small>#{{ customer.id }}</small></td><td>{{ customer.portalAccount ? customer.email : 'No portal account' }}</td><td>{{ customer.company || '—' }}</td><td>{{ customer.isAdmin ? 'Administrator' : customer.portalAccount ? 'Client' : 'Quote contact' }}</td><td><button class="text-link" type="button" (click)="openCustomer(customer)">{{ customer.inquiry_count ?? 0 }} <span class="sr-only">inquiries for {{ customer.name }}</span>↗</button></td></tr>
-              } @empty { <tr><td colspan="5">No matching customers.</td></tr> }</tbody>
+                <tr><td><button type="button" class="text-link" (click)="openCustomer(customer)" [attr.aria-label]="'View customer record for ' + customer.name">{{ customer.name }}</button><small>#{{ customer.id }}</small></td><td>{{ customer.portalAccount ? customer.email : 'No portal account' }}</td><td>{{ customer.company || '—' }}</td><td>{{ customer.isAdmin ? 'Administrator' : customer.portalAccount ? 'Client' : 'Quote contact' }}</td><td><button class="text-link" type="button" (click)="openCustomer(customer)">{{ customer.inquiry_count ?? 0 }} <span class="sr-only">inquiries for {{ customer.name }}</span>↗</button></td><td><button class="text-link" type="button" (click)="openCustomer(customer)">{{ customer.report_count ?? 0 }} <span class="sr-only">reports for {{ customer.name }}</span>↗</button></td></tr>
+              } @empty { <tr><td colspan="6">No matching customers.</td></tr> }</tbody>
+            </table></div>
+          } @else if (view() === 'reports') {
+            <details class="manage" open><summary>Upload a report for a customer</summary>
+              <form #labReportForm="ngForm" (ngSubmit)="uploadReport(+labReportForm.value.customer, labReportForm, labReportFile)">
+                <label>Customer<select name="customer" ngModel required>
+                  <option value="">Choose a customer</option>
+                  @for (option of customerOptions(); track option.id) { <option [value]="option.id">{{ option.name }}{{ option.company ? ' · ' + option.company : '' }}{{ option.email ? ' · ' + option.email : '' }} (#{{ option.id }})</option> }
+                </select></label>
+                <label>Report title<input name="title" ngModel required maxlength="150"></label>
+                <label>Project ID<input name="sample_id" ngModel required maxlength="100"></label>
+                <label>Analysis type<input name="analysis" ngModel required maxlength="120"></label>
+                <label>PDF report (up to 25 MB)<input #labReportFile type="file" accept=".pdf,application/pdf" (change)="fileChosen.set(!!labReportFile.files?.length)"></label>
+                <button type="submit" class="btn btn-primary" [disabled]="labReportForm.invalid || !fileChosen() || saving()">Upload report</button>
+                <small>The report appears in that customer's Client Portal as soon as the upload completes.</small>
+              </form>
+            </details>
+            <div class="table-scroll"><table>
+              <thead><tr><th scope="col">Report</th><th scope="col">Customer</th><th scope="col">Project ID</th><th scope="col">Analysis</th><th scope="col">Issued</th><th scope="col">File</th></tr></thead>
+              <tbody>@for (report of reports(); track report.id) {
+                <tr><td><strong>{{ report.title }}</strong><small>#{{ report.id }} · {{ report.status }}</small></td>
+                  <td><button type="button" class="text-link" (click)="openReportCustomer(report)">{{ report.customer_name }}</button><small>{{ report.customer_company || report.customer_email || '#' + report.customer_id }}</small></td>
+                  <td>{{ report.sample_id || '—' }}</td><td>{{ report.analysis || '—' }}</td><td>{{ report.issued_at || '—' }}</td>
+                  <td>@if (report.has_file) { <a [href]="'/api/admin/reports/' + report.id + '/download'">{{ report.filename || 'Download' }} ↓</a> } @else { — }</td></tr>
+              } @empty { <tr><td colspan="6">No matching reports.</td></tr> }</tbody>
             </table></div>
           } @else if (view() === 'feedback') {
             @for (entry of feedback(); track entry.id) {
@@ -187,7 +213,7 @@ type CustomerProfile = {
     .order summary .head-right{display:flex;justify-content:flex-end;align-items:flex-start;gap:1rem;flex-wrap:wrap}.order summary .head-right .danger{margin-top:0;justify-content:flex-end;cursor:default}
     .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
     .btn-danger { background: #b3261e; color: #fff; border: 1px solid #b3261e; }
-    .manage{border:1px solid var(--line);padding:.6rem;background:#f6f9f6}.manage summary{cursor:pointer;font-weight:600;font-size:.85rem}.manage form,.status-form{display:grid;gap:.55rem;margin-top:.65rem}.manage label,.status-form label{display:grid;gap:.2rem;font-size:.8rem}.manage input,.status-form select,.status-form input{width:100%;padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.manage .btn,.status-form .btn{justify-self:start}.notice{color:var(--primary)}
+    .manage{border:1px solid var(--line);padding:.6rem;background:#f6f9f6}.manage summary{cursor:pointer;font-weight:600;font-size:.85rem}.manage form,.status-form{display:grid;gap:.55rem;margin-top:.65rem}.manage label,.status-form label{display:grid;gap:.2rem;font-size:.8rem}.manage input,.manage select,.status-form select,.status-form input{width:100%;padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.manage .btn,.status-form .btn{justify-self:start}.notice{color:var(--primary)}
     .admin-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}.record-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;align-items:start}.record-row{border-top:1px solid var(--line);padding-top:.75rem;overflow-wrap:anywhere;font-size:.9rem}.record-row ul{padding-inline-start:1.25rem}.record-row a{font-size:.8rem}
     .admin{padding-block:3rem 6rem;display:grid;gap:1rem}.admin>.text-link,.card .btn{width:fit-content}.admin h1{font-size:clamp(2rem,5vw,3.5rem)}
     .switcher,.search,.pagination{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.switcher button{padding:.6rem 1rem;background:var(--surface);border:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer}.switcher button[aria-pressed=true]{background:var(--primary);color:white}.switcher .db-link{padding:.6rem 1rem;border:1px dashed var(--primary);color:var(--primary);text-decoration:none}
@@ -211,13 +237,15 @@ export class AdminPage implements OnInit {
   protected readonly signingOut = signal(false);
   protected readonly profileCustomer = signal<Customer | null>(null);
   protected readonly profile = signal<CustomerProfile | null>(null);
-  protected readonly view = signal<'customers' | 'inquiries' | 'orders' | 'feedback'>('customers');
+  protected readonly view = signal<'customers' | 'inquiries' | 'orders' | 'reports' | 'feedback'>('customers');
   protected readonly access = signal<'pending' | 'allowed' | 'anonymous' | 'forbidden'>('pending');
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly customers = signal<Customer[]>([]);
   protected readonly orders = signal<Order[]>([]);
   protected readonly inquiries = signal<Inquiry[]>([]);
+  protected readonly reports = signal<ReportRow[]>([]);
+  protected readonly customerOptions = signal<CustomerOption[]>([]);
   protected readonly feedback = signal<Feedback[]>([]);
   protected readonly average = signal<number | null>(null);
   protected readonly customerFilter = signal<Customer | null>(null);
@@ -230,7 +258,7 @@ export class AdminPage implements OnInit {
   private request?: AbortController;
 
   /** Which database the live site uses, so staff can check it without reading server logs. */
-  protected readonly database = signal<{ database: { label: string }; counts: { customers: number; orders: number; inquiries: number; feedback: number } } | null>(null);
+  protected readonly database = signal<{ database: { label: string }; counts: { customers: number; reports: number; inquiries: number; feedback: number } } | null>(null);
 
   ngOnInit() { void this.load(1); void this.loadDatabase(); }
 
@@ -241,7 +269,19 @@ export class AdminPage implements OnInit {
     } catch { /* the dashboard works without it */ }
   }
 
-  protected switchTo(view: 'customers' | 'inquiries' | 'orders' | 'feedback') {
+  protected openReportCustomer(report: ReportRow) {
+    this.openCustomer({ id: report.customer_id, name: report.customer_name, email: report.customer_email, company: report.customer_company } as Customer);
+  }
+
+  private async loadCustomerOptions() {
+    try {
+      const response = await fetch('/api/admin/customer-options');
+      if (response.ok) this.customerOptions.set((await response.json()).customers ?? []);
+    } catch { /* the list stays empty; uploading from a customer record still works */ }
+  }
+
+  protected switchTo(view: 'customers' | 'inquiries' | 'orders' | 'reports' | 'feedback') {
+    if (view === 'reports') void this.loadCustomerOptions();
     this.profileCustomer.set(null);
     this.profile.set(null);
     this.actionError.set('');
@@ -383,7 +423,7 @@ export class AdminPage implements OnInit {
       if (response.status === 405) throw new Error('The server does not support this action yet. Restart the Node server so it runs the latest code, then try again.');
       if (!response.ok) throw new Error(result.error || 'Unable to save this change.');
       this.notice.set(success);
-      await this.load(this.page());
+      await Promise.all([this.load(this.page()), this.loadDatabase()]);
       return true;
     } catch (error) { this.actionError.set(error instanceof Error ? error.message : 'Unable to save this change.'); return false; }
     finally { this.saving.set(false); }
@@ -405,6 +445,7 @@ export class AdminPage implements OnInit {
     this.customers.set([]);
     this.orders.set([]);
     this.inquiries.set([]);
+    this.reports.set([]);
     this.feedback.set([]);
     this.profile.set(null);
     this.fileChosen.set(false);
@@ -425,6 +466,7 @@ export class AdminPage implements OnInit {
       this.customers.set(result.customers || []);
       this.orders.set(result.orders || []);
       this.inquiries.set(result.inquiries || []);
+      this.reports.set(result.reports || []);
       this.feedback.set(result.feedback || []);
       this.average.set(result.average ?? null);
       this.total.set(result.total);

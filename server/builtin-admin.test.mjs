@@ -28,10 +28,10 @@ for (const backend of backends) test(`admin / admin signs in through the Client 
     const portal = await (await get(on.base, '/api/portal', cookie)).json();
     assert.equal(portal.customer.isAdmin, true);
     assert.deepEqual([portal.orders, portal.subscriptions], [[], []]);
-    for (const resource of ['customers', 'orders', 'inquiries', 'feedback']) assert.equal((await get(on.base, '/api/admin/' + resource, cookie)).status, 200, resource);
+    for (const resource of ['customers', 'orders', 'reports', 'inquiries', 'feedback']) assert.equal((await get(on.base, '/api/admin/' + resource, cookie)).status, 200, resource);
     assert.equal((await get(second.base, '/api/admin/customers', cookie)).status, 200, 'another server process accepts the session');
     const status = await (await get(on.base, '/api/admin/status', cookie)).json();
-    assert.deepEqual(status, { database: { kind: backend.name, label: 'test database' }, counts: { customers: 0, orders: 0, inquiries: 0, feedback: 0 } });
+    assert.deepEqual(status, { database: { kind: backend.name, label: 'test database' }, counts: { customers: 0, reports: 0, inquiries: 0, feedback: 0 } });
     assert.equal((await fetch(on.base + '/api/admin/status')).status, 401, 'only administrators see it');
     assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM customers').get()).n), 0, 'nothing was written to the database');
 
