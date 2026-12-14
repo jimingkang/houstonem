@@ -5,13 +5,16 @@ import { Component, input } from '@angular/core';
   imports: [],
   template: `
     <section class="header">
-      <div class="container inner">
-        <span class="eyebrow">{{ eyebrow() }}</span>
-        <h1>{{ title() }}</h1>
-        @if (lead()) {
-          <p class="lead">{{ lead() }}</p>
-        }
-        <ng-content />
+      <div class="container inner" [class.with-aside]="withAside()">
+        <div class="text">
+          <span class="eyebrow">{{ eyebrow() }}</span>
+          <h1>{{ title() }}</h1>
+          @if (lead()) {
+            <p class="lead">{{ lead() }}</p>
+          }
+          <ng-content />
+        </div>
+        <ng-content select="[pageHeaderAside]" />
       </div>
     </section>
   `,
@@ -21,11 +24,23 @@ import { Component, input } from '@angular/core';
       background: var(--surface);
     }
     .inner {
+      display: grid;
+      gap: 2rem;
+      padding-block: 3rem 3.5rem;
+    }
+    .text {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       gap: 1rem;
-      padding-block: 3rem 3.5rem;
+      min-width: 0;
+    }
+    @media (min-width: 960px) {
+      .inner.with-aside {
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+        align-items: center;
+        gap: 3rem;
+      }
     }
     @media (min-width: 768px) {
       .inner {
@@ -66,6 +81,8 @@ export class PageHeader {
   readonly eyebrow = input.required<string>();
   readonly title = input.required<string>();
   readonly lead = input('');
+  /** Set when the page projects a [pageHeaderAside] element to show beside the title on wide screens. */
+  readonly withAside = input(false);
   // crumb and parent are kept so pages compile; the Home / … trail is no longer shown.
   readonly crumb = input('');
   readonly parent = input<{ label: string; link: string } | null>(null);

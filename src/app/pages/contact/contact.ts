@@ -15,33 +15,32 @@ import { QuoteForm } from '../../shared/quote-form';
       title="Free 20 minutes consultation with a PhD expert about your project? Or send us an inquiry!"
       crumb="Contact"
       lead="Call today for a free consultation about your unique materials project. Turnaround is 1–5 days in most cases."
-    />
+      [withAside]="true"
+    >
+      <div class="card lab-card" pageHeaderAside>
+        <span class="eyebrow">Lab</span>
+        <dl class="info">
+          <div>
+            <dt>Phone</dt>
+            <dd><a [href]="contact.phoneHref">{{ contact.phone }}</a></dd>
+          </div>
+          <div>
+            <dt>Email</dt>
+            <dd><a [href]="'mailto:' + contact.email">{{ contact.email }}</a></dd>
+          </div>
+          <div>
+            <dt>Address</dt>
+            <dd>{{ contact.address }}<br />{{ contact.city }}</dd>
+          </div>
+        </dl>
+      </div>
+    </app-page-header>
 
     <section class="section">
-      <div class="container split">
+      <div class="container">
         <div class="card form">
           <app-quote-form #quoteForm titleId="contact-quote-title" />
           <p class="muted alt">Prefer email? Write to <a [href]="'mailto:' + contact.email">{{ contact.email }}</a> or call {{ contact.phone }}.</p>
-        </div>
-
-        <div class="stack">
-          <div class="card">
-            <span class="eyebrow">Lab</span>
-            <dl class="info">
-              <div>
-                <dt>Phone</dt>
-                <dd><a [href]="contact.phoneHref">{{ contact.phone }}</a></dd>
-              </div>
-              <div>
-                <dt>Email</dt>
-                <dd><a [href]="'mailto:' + contact.email">{{ contact.email }}</a></dd>
-              </div>
-              <div>
-                <dt>Address</dt>
-                <dd>{{ contact.address }}<br />{{ contact.city }}</dd>
-              </div>
-            </dl>
-          </div>
         </div>
       </div>
     </section>
@@ -59,6 +58,8 @@ import { QuoteForm } from '../../shared/quote-form';
     .alt { margin-top: 18px; font-size: 13px; }
     .form {
       gap: 1.25rem;
+      max-width: 56rem;
+      margin-inline: auto;
     }
     .muted {
       color: var(--muted);
