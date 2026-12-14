@@ -23,42 +23,7 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
 
     <app-customer-voice />
 
-    <section class="giveaway-wrap" aria-labelledby="giveaway-title">
-      <div class="container">
-        <div class="giveaway">
-          <span class="gift" aria-hidden="true">🎁</span>
-          <div>
-            <h2 id="giveaway-title">Leave your feedback to enter a drawing for a gift</h2>
-            <p>Every client who sends feedback below is entered to win one of:</p>
-            <ul>
-              @for (gift of gifts; track gift) { <li>{{ gift }}</li> }
-            </ul>
-            <p class="fine">No purchase necessary. One entry per person. The winner is contacted at the email address they give in the form.</p>
-          </div>
-          <a class="btn btn-primary" href="#feedback-title" (click)="toForm($event)">Leave feedback</a>
-        </div>
-      </div>
-    </section>
-
-    @if (published().length) {
-      <section class="section testimonials" aria-labelledby="clients-say">
-        <div class="container">
-          <span class="eyebrow">Client feedback</span>
-          <h2 id="clients-say">What our clients say</h2>
-          <div class="quotes">
-            @for (entry of published(); track entry.id) {
-              <figure class="card quote">
-                <div class="rating" [attr.aria-label]="entry.rating + ' out of 5 stars'">{{ '★'.repeat(entry.rating) }}<span class="dim">{{ '★'.repeat(5 - entry.rating) }}</span></div>
-                <blockquote>{{ entry.comments }}</blockquote>
-                <figcaption><strong>{{ entry.name }}</strong>@if (entry.company) { · {{ entry.company }} }<small>{{ entry.date }}</small></figcaption>
-              </figure>
-            }
-          </div>
-        </div>
-      </section>
-    }
-
-    <section class="section">
+    <section class="section form-section">
       <div class="container split">
         <div class="card form">
           @if (sent()) {
@@ -72,6 +37,16 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
             <form #feedbackForm="ngForm" (ngSubmit)="submit(feedbackForm.invalid ?? true)" novalidate>
               <span class="eyebrow">Client feedback</span>
               <h2 id="feedback-title">Share your feedback</h2>
+              <div class="giveaway" role="note" aria-labelledby="giveaway-title">
+                <span class="gift" aria-hidden="true">🎁</span>
+                <div>
+                  <p id="giveaway-title" class="giveaway-title">Leave your feedback to enter a drawing for a gift</p>
+                  <ul>
+                    @for (gift of gifts; track gift) { <li>{{ gift }}</li> }
+                  </ul>
+                  <p class="fine">No purchase necessary. One entry per person. The winner is contacted at the email address they give in the form.</p>
+                </div>
+              </div>
               <p class="note"><span class="req" aria-hidden="true">*</span> Required field</p>
               @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
               <div class="row">
@@ -111,6 +86,24 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
         </div>
       </div>
     </section>
+
+    @if (published().length) {
+      <section class="section testimonials" aria-labelledby="clients-say">
+        <div class="container">
+          <span class="eyebrow">Client feedback</span>
+          <h2 id="clients-say">What our clients say</h2>
+          <div class="quotes">
+            @for (entry of published(); track entry.id) {
+              <figure class="card quote">
+                <div class="rating" [attr.aria-label]="entry.rating + ' out of 5 stars'">{{ '★'.repeat(entry.rating) }}<span class="dim">{{ '★'.repeat(5 - entry.rating) }}</span></div>
+                <blockquote>{{ entry.comments }}</blockquote>
+                <figcaption><strong>{{ entry.name }}</strong>@if (entry.company) { · {{ entry.company }} }<small>{{ entry.date }}</small></figcaption>
+              </figure>
+            }
+          </div>
+        </div>
+      </section>
+    }
   `,
   styles: `
     .form { gap: 1.25rem; }
@@ -136,20 +129,17 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
     .error { color: #8a3326; }
     .check { flex-direction: row; align-items: flex-start; gap: 0.6rem; font-weight: 400; }
     .check input { width: 1.1rem; height: 1.1rem; min-height: 0; margin-top: 0.15rem; flex: none; accent-color: var(--primary); }
-    .giveaway-wrap { padding-block: 1.5rem 0; }
+    .form-section { padding-top: 1.5rem; }
     .giveaway {
-      display: grid; grid-template-columns: auto 1fr; gap: 1rem 1.25rem; align-items: start; padding: 1.5rem;
+      display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.9rem; align-items: start; padding: 1rem 1.1rem;
       background: var(--primary-soft); border: 1px dashed color-mix(in srgb, var(--primary) 45%, transparent); border-radius: var(--radius);
     }
-    .giveaway .gift { font-size: 2.25rem; line-height: 1; }
-    .giveaway h2 { margin: 0 0 0.4rem; font-size: clamp(1.2rem, 2.6vw, 1.5rem); }
-    .giveaway p { margin: 0; color: var(--ink); }
-    .giveaway ul { margin: 0.5rem 0; padding-left: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .giveaway li { padding: 0.35rem 0.8rem; background: #fff; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; font-size: 0.9rem; }
+    .giveaway .gift { font-size: 1.9rem; line-height: 1; }
+    .card .giveaway-title { margin: 0; font-weight: 700; font-size: 1.05rem; color: var(--ink); }
+    .giveaway ul { margin: 0.6rem 0 0.5rem; padding-left: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .giveaway li { padding: 0.3rem 0.75rem; background: #fff; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; font-size: 0.85rem; }
     .giveaway li::before { content: counter(list-item, lower-alpha) ') '; color: var(--primary); }
-    .giveaway .fine { font-size: 0.78rem; color: var(--muted); }
-    .giveaway .btn { grid-column: 2; justify-self: start; }
-    @media (min-width: 900px) { .giveaway { grid-template-columns: auto 1fr auto; align-items: center; } .giveaway .btn { grid-column: auto; } }
+    .giveaway .fine { margin: 0; font-size: 0.75rem; color: var(--muted); }
     .testimonials { padding-bottom: 0; }
     .testimonials h2 { margin: 0.5rem 0 1.5rem; font-size: clamp(1.5rem, 3vw, 2.125rem); }
     .quotes { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
@@ -194,12 +184,6 @@ export class FeedbackPage implements OnInit {
       if (!this.company) this.company = customer?.company ?? '';
       if (!this.email) this.email = customer?.email ?? '';
     } catch { /* Not signed in or offline: the form starts empty. */ }
-  }
-
-  protected toForm(event: Event) {
-    event.preventDefault();
-    document.getElementById('feedback-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    (document.querySelector('input[name=name]') as HTMLInputElement | null)?.focus({ preventScroll: true });
   }
 
   private async loadPublished() {
