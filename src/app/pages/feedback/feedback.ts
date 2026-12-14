@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { CONTACT } from '../../data/site.data';
 import { PageHeader } from '../../shared/page-header';
+import { CustomerVoice } from './customer-voice';
 
 type PublicFeedback = { id: number; name: string; company: string; rating: number; comments: string; date: string };
 
@@ -12,13 +13,32 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
  */
 @Component({
   selector: 'app-feedback-page',
-  imports: [PageHeader, FormsModule, RouterLink],
+  imports: [PageHeader, FormsModule, RouterLink, CustomerVoice],
   template: `
     <app-page-header
       eyebrow="Feedback"
       title="How was your experience with Houston Electron Microscopy?"
       lead="Tell us what went well and what we could do better. Your feedback goes straight to the lab team."
     />
+
+    <app-customer-voice />
+
+    <section class="giveaway-wrap" aria-labelledby="giveaway-title">
+      <div class="container">
+        <div class="giveaway">
+          <span class="gift" aria-hidden="true">🎁</span>
+          <div>
+            <h2 id="giveaway-title">Leave your feedback to enter a drawing for a gift</h2>
+            <p>Every client who sends feedback below is entered to win one of:</p>
+            <ul>
+              @for (gift of gifts; track gift) { <li>{{ gift }}</li> }
+            </ul>
+            <p class="fine">No purchase necessary. One entry per person. The winner is contacted at the email address they give in the form.</p>
+          </div>
+          <a class="btn btn-primary" href="#feedback-title" (click)="toForm($event)">Leave feedback</a>
+        </div>
+      </div>
+    </section>
 
     @if (published().length) {
       <section class="section testimonials" aria-labelledby="clients-say">
@@ -116,6 +136,20 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
     .error { color: #8a3326; }
     .check { flex-direction: row; align-items: flex-start; gap: 0.6rem; font-weight: 400; }
     .check input { width: 1.1rem; height: 1.1rem; min-height: 0; margin-top: 0.15rem; flex: none; accent-color: var(--primary); }
+    .giveaway-wrap { padding-block: 1.5rem 0; }
+    .giveaway {
+      display: grid; grid-template-columns: auto 1fr; gap: 1rem 1.25rem; align-items: start; padding: 1.5rem;
+      background: var(--primary-soft); border: 1px dashed color-mix(in srgb, var(--primary) 45%, transparent); border-radius: var(--radius);
+    }
+    .giveaway .gift { font-size: 2.25rem; line-height: 1; }
+    .giveaway h2 { margin: 0 0 0.4rem; font-size: clamp(1.2rem, 2.6vw, 1.5rem); }
+    .giveaway p { margin: 0; color: var(--ink); }
+    .giveaway ul { margin: 0.5rem 0; padding-left: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .giveaway li { padding: 0.35rem 0.8rem; background: #fff; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; font-size: 0.9rem; }
+    .giveaway li::before { content: counter(list-item, lower-alpha) ') '; color: var(--primary); }
+    .giveaway .fine { font-size: 0.78rem; color: var(--muted); }
+    .giveaway .btn { grid-column: 2; justify-self: start; }
+    @media (min-width: 900px) { .giveaway { grid-template-columns: auto 1fr auto; align-items: center; } .giveaway .btn { grid-column: auto; } }
     .testimonials { padding-bottom: 0; }
     .testimonials h2 { margin: 0.5rem 0 1.5rem; font-size: clamp(1.5rem, 3vw, 2.125rem); }
     .quotes { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
@@ -135,6 +169,7 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
 export class FeedbackPage implements OnInit {
   protected readonly contact = CONTACT;
   protected readonly ratings = [1, 2, 3, 4, 5];
+  protected readonly gifts = ['Oura Ring 5', 'HoneyBaked Ham holiday set', 'Houston EM logo t-shirt'];
   protected readonly labels = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
   protected readonly rating = signal(0);
   protected readonly busy = signal(false);
@@ -159,6 +194,12 @@ export class FeedbackPage implements OnInit {
       if (!this.company) this.company = customer?.company ?? '';
       if (!this.email) this.email = customer?.email ?? '';
     } catch { /* Not signed in or offline: the form starts empty. */ }
+  }
+
+  protected toForm(event: Event) {
+    event.preventDefault();
+    document.getElementById('feedback-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    (document.querySelector('input[name=name]') as HTMLInputElement | null)?.focus({ preventScroll: true });
   }
 
   private async loadPublished() {
