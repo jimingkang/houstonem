@@ -45,10 +45,6 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
                   <span class="mono method">{{ service.short }}</span>
                   <h3><a [routerLink]="['/services', service.slug]">{{ service.title }}</a></h3>
                   <p>{{ service.summary }}</p>
-                  <div class="card-footer">
-                    <span class="price">@if (service.pricing.startingUsd !== null) { <strong>Quote by email</strong><small>Priced per project</small> } @else { <strong>Included if needed</strong><small>With eligible SEM analysis</small> }</span>
-                    <a [routerLink]="['/services', service.slug]" class="text-link" [attr.aria-label]="'View details and request a quote for ' + service.title">View service ↗</a>
-                  </div>
                 </div>
               </article>
             } @empty {
@@ -73,7 +69,8 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
     .service-card{border:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;overflow:hidden;border-radius:var(--radius)}
     .service-card>img{width:100%;height:8rem;object-fit:cover;background:#152c2f}.card-content{flex:1;display:flex;flex-direction:column;padding:1rem;gap:.55rem}
     .method{font-size:.7rem;text-transform:uppercase;color:var(--primary)}.card-content h3{font-size:1.2rem;text-wrap:initial}.card-content h3 a{text-decoration:none}.card-content h3 a:hover{text-decoration:underline}.card-content p{font-size:.85rem;color:var(--muted);margin-bottom:.6rem}
-    .card-footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;border-top:1px solid var(--line);padding-top:.75rem;margin-top:auto}.price small{display:block;color:var(--muted);font-size:.72rem}.card-footer a{font-size:.8rem;white-space:nowrap}
+    /* The whole card opens the service page: the title link covers it. */
+    .service-card{position:relative}.service-card h3 a::after{content:'';position:absolute;inset:0}
     .empty{grid-column:1/-1;padding:2rem;background:var(--surface);border:1px solid var(--line)}.empty p{margin:.6rem 0 1rem}
     @media(min-width:900px){.catalog-layout{grid-template-columns:15rem minmax(0,1fr)}.category-select{display:none}aside{display:block;align-self:start;border:1px solid var(--line);background:var(--surface);padding:.75rem}aside p{font-size:.72rem;color:var(--muted);padding:.5rem}aside button{border:0;background:none;color:var(--ink);font:inherit;font-size:.85rem;text-align:left;padding:.65rem .5rem;width:100%;display:flex;justify-content:space-between;gap:.5rem;cursor:pointer}aside button:hover,aside button[aria-pressed=true]{background:#e9f1f2}aside button span{color:var(--muted)}}
     @media(max-width:540px){.filter-bar{flex-direction:column}}
