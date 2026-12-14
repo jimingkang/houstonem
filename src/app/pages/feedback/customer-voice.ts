@@ -11,6 +11,7 @@ export const CUSTOMER_VOICE = [
   { role: 'Chief Engineer of a Major Engineering and Materials Company', quote: 'Thank you. Very thorough report. I am impressed 😊', tone: 'purple', style: 'large' },
   { role: 'Quality Manager of a Major Pipe Manufacturer', quote: 'you are amazing, thank you!', tone: 'black', style: 'large' },
   { role: 'Client at an International Inspection & Testing Company', quote: 'just wanted to drop you a line and tell you how much i really appreciate your hard work sir. keep up the amazing work and im grateful to have you as a resource to help us.\nI hope you have a great weekend and im always here if you need anything sir\nThanks!', tone: 'teal', style: '' },
+  { role: 'Client of a Metallurgical Analysis Project', quote: 'Thank you so much for the report. I’m extremely happy with it — you and your team did a great job, and I really appreciate all the work you put into it.\nI’m thinking of sending you another two samples next. I’ll give you a call tomorrow so we can arrange everything. I currently have about 10 samples I’d like to have analyzed, and I have another 10 on the way, so altogether I may have around 20 samples for you.\nThanks again, Mr,Shawn. I really appreciate your help and look forward to working with you on the rest of the samples.', tone: 'navy', style: '' },
 ] as const;
 
 @Component({
@@ -73,6 +74,7 @@ export const CUSTOMER_VOICE = [
     li[data-tone='purple'] { --tone: #a0329b; }
     li[data-tone='black'] { --tone: #222; }
     li[data-tone='teal'] { --tone: #0f7c7c; }
+    li[data-tone='navy'] { --tone: #23548f; }
     li[data-tone='purple'] blockquote { border-color: #e07b2a; }
     li[data-tone='black'] blockquote { border-color: #9aa0a6; box-shadow: 0 0 14px rgb(0 0 0 / 30%); }
   `,
