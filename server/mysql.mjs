@@ -27,7 +27,9 @@ export const MYSQL_TABLES = [
     status TEXT NOT NULL, renewal_date VARCHAR(40), INDEX subscriptions_customer(customer_id), FOREIGN KEY(customer_id) REFERENCES customers(id)`],
   ['reports', `id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL, title TEXT NOT NULL, sample_id TEXT NOT NULL,
     analysis TEXT NOT NULL, status TEXT NOT NULL, issued_at VARCHAR(40), filename TEXT, mime TEXT, content LONGBLOB,
-    INDEX reports_customer(customer_id), FOREIGN KEY(customer_id) REFERENCES customers(id)`],
+    folder_id INT, INDEX reports_customer(customer_id), FOREIGN KEY(customer_id) REFERENCES customers(id)`],
+  ['report_folders', `id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL, parent_id INT, name TEXT NOT NULL, created_at VARCHAR(40) NOT NULL,
+    INDEX report_folders_customer(customer_id), FOREIGN KEY(customer_id) REFERENCES customers(id)`],
   ['products', `id ${KEY} NOT NULL PRIMARY KEY, sku ${KEY} NOT NULL UNIQUE, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL,
     unit TEXT NOT NULL, price_cents INT NOT NULL CHECK(price_cents>=0), stock INT NOT NULL CHECK(stock>=0),
     illustration TEXT NOT NULL, demo INT NOT NULL DEFAULT 1, active INT NOT NULL DEFAULT 1`],
@@ -168,6 +170,9 @@ export async function openMysql(connectionString) {
       for (const column of ['allow_public', 'published']) {
         if (!columns.has(column)) await connection.query(`ALTER TABLE feedback ADD COLUMN ${column} INT NOT NULL DEFAULT 0`);
       }
+      // Reports uploaded before report folders existed stay at the top level (folder_id NULL).
+      const reportColumns = await query(connection, "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='reports' AND column_name='folder_id'", []);
+      if (!reportColumns.length) await connection.query('ALTER TABLE reports ADD COLUMN folder_id INT');
       // A convenience view for reading accounts in phpMyAdmin; the site does not need it,
       // so a database user without the CREATE VIEW privilege can still run the site.
       try { await connection.query(MYSQL_USERS_VIEW); }

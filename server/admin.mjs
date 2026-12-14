@@ -2,6 +2,7 @@ import { mutateAdmin } from './admin-actions.mjs';
 import { isDbEditorPath, serveDbEditor } from './db-editor.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
 import { adminOrderFilesPath, sendOrderFile, uploadOrderFiles } from './order-files.mjs';
+import { adminReportFiles, attachment } from './report-files.mjs';
 import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, setFeedbackPublished } from './feedback.mjs';
 
 const PAGE_SIZE = 25;
@@ -15,6 +16,8 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
   const publishFeedback = req.method === 'POST' && feedbackPublishPath.exec(url.pathname);
   if (publishFeedback) return setFeedbackPublished(req, json, db, publishFeedback[1]);
   if (req.method === 'POST' && adminOrderFilesPath.test(url.pathname)) return uploadOrderFiles(req, json, db, user, url.pathname, { lab: true });
+  // Report folders and files: list, upload, create, rename, move and delete.
+  if (await adminReportFiles(req, json, db, url.pathname) !== false) return;
   if (req.method === 'POST') return mutateAdmin(req, json, db, url.pathname);
   if (req.method !== 'GET') return json(405, { error: 'Method not allowed.' });
   // Which database the live site uses (never the password), shown on the admin page.
@@ -45,8 +48,7 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
     const id = Number(download[1]);
     const report = Number.isSafeInteger(id) && await db.prepare('SELECT filename,content FROM reports WHERE id=? AND content IS NOT NULL').get(id);
     if (!report) return json(404, { error: 'Report file not found.' });
-    const filename = (report.filename || 'report.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${filename}"` });
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': attachment(report.filename) });
     return res.end(Buffer.from(report.content));
   }
 
