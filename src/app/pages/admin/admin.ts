@@ -4,7 +4,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { formatUsd } from '../../data/service-pricing';
 
-type Customer = { id: number; name: string; email: string; company: string; isAdmin: boolean; portalAccount: boolean; order_count: number };
+type Customer = { id: number; name: string; email: string; company: string; isAdmin: boolean; portalAccount: boolean; order_count: number; inquiry_count?: number };
 type Order = {
   id: string; customer_id: number; customer_name: string; status: string; created_at: string; subtotal_cents: number;
   shipping_name: string; shipping_email: string; shipping_address: string; notes: string;
@@ -90,9 +90,9 @@ type CustomerProfile = {
           <p class="meta" role="status">{{ total() }} {{ view() === 'orders' ? 'services' : view() === 'feedback' ? (total() === 1 ? 'feedback entry' : 'feedback entries') : view() }} found@if (view() === 'feedback' && average() !== null) { · average rating {{ average()!.toFixed(1) }} / 5 }</p>
           @if (view() === 'customers') {
             <div class="table-scroll"><table>
-              <thead><tr><th scope="col">Customer</th><th scope="col">Account email</th><th scope="col">Company</th><th scope="col">Type</th><th scope="col">Services</th></tr></thead>
+              <thead><tr><th scope="col">Customer</th><th scope="col">Account email</th><th scope="col">Company</th><th scope="col">Type</th><th scope="col">Inquiries</th></tr></thead>
               <tbody>@for (customer of customers(); track customer.id) {
-                <tr><td><button type="button" class="text-link" (click)="openCustomer(customer)" [attr.aria-label]="'View customer record for ' + customer.name">{{ customer.name }}</button><small>#{{ customer.id }}</small></td><td>{{ customer.portalAccount ? customer.email : 'No portal account' }}</td><td>{{ customer.company || '—' }}</td><td>{{ customer.isAdmin ? 'Administrator' : customer.portalAccount ? 'Client' : 'Quote contact' }}</td><td><button class="text-link" type="button" (click)="showOrders(customer)">{{ customer.order_count }} <span class="sr-only">orders for {{ customer.name }}</span>↗</button></td></tr>
+                <tr><td><button type="button" class="text-link" (click)="openCustomer(customer)" [attr.aria-label]="'View customer record for ' + customer.name">{{ customer.name }}</button><small>#{{ customer.id }}</small></td><td>{{ customer.portalAccount ? customer.email : 'No portal account' }}</td><td>{{ customer.company || '—' }}</td><td>{{ customer.isAdmin ? 'Administrator' : customer.portalAccount ? 'Client' : 'Quote contact' }}</td><td><button class="text-link" type="button" (click)="openCustomer(customer)">{{ customer.inquiry_count ?? 0 }} <span class="sr-only">inquiries for {{ customer.name }}</span>↗</button></td></tr>
               } @empty { <tr><td colspan="5">No matching customers.</td></tr> }</tbody>
             </table></div>
           } @else if (view() === 'feedback') {

@@ -63,7 +63,8 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
     const { total } = await db.prepare('SELECT CAST(count(*) AS INTEGER) AS total FROM customers c ' + where).get(search);
     const customers = await db.prepare(`SELECT c.id,c.name,c.email,c.company,
       EXISTS(SELECT 1 FROM administrators a WHERE a.customer_id=c.id) AS "isAdmin",
-      (SELECT CAST(count(*) AS INTEGER) FROM orders o WHERE o.customer_id=c.id) AS order_count
+      (SELECT CAST(count(*) AS INTEGER) FROM orders o WHERE o.customer_id=c.id) AS order_count,
+      (SELECT CAST(count(*) AS INTEGER) FROM inquiries i WHERE i.customer_id=c.id) AS inquiry_count
       FROM customers c ${where} ORDER BY c.id DESC LIMIT ? OFFSET ?`).all(search, PAGE_SIZE, offset);
     return json(200, { customers: customers.map(asCustomer), total, page, pageSize: PAGE_SIZE });
   }
