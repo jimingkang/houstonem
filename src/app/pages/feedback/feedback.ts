@@ -1,7 +1,6 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { CONTACT } from '../../data/site.data';
 import { PageHeader } from '../../shared/page-header';
 import { CustomerVoice } from './customer-voice';
 
@@ -24,7 +23,7 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
     <app-customer-voice />
 
     <section class="section form-section">
-      <div class="container split">
+      <div class="container centered">
         <div class="card form">
           @if (sent()) {
             <div class="receipt" role="status">
@@ -76,14 +75,6 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
           }
         </div>
 
-        <div class="stack">
-          <div class="card">
-            <span class="eyebrow">Need help with a project?</span>
-            <p>For questions about an order, a report or a new project, contact the lab directly.</p>
-            <p><a [href]="contact.phoneHref">{{ contact.phone }}</a><br><a [href]="'mailto:' + contact.email">{{ contact.email }}</a></p>
-            <a class="btn btn-outline" routerLink="/contact">Inquiry about my project</a>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -130,6 +121,8 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
     .check { flex-direction: row; align-items: flex-start; gap: 0.6rem; font-weight: 400; }
     .check input { width: 1.1rem; height: 1.1rem; min-height: 0; margin-top: 0.15rem; flex: none; accent-color: var(--primary); }
     .form-section { padding-top: 1.5rem; }
+    .centered { display: flex; justify-content: center; }
+    .centered > .card { width: 100%; max-width: 44rem; }
     .giveaway {
       display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.9rem; align-items: start; padding: 1rem 1.1rem;
       background: var(--primary-soft); border: 1px dashed color-mix(in srgb, var(--primary) 45%, transparent); border-radius: var(--radius);
@@ -157,7 +150,6 @@ type PublicFeedback = { id: number; name: string; company: string; rating: numbe
   `,
 })
 export class FeedbackPage implements OnInit {
-  protected readonly contact = CONTACT;
   protected readonly ratings = [1, 2, 3, 4, 5];
   protected readonly gifts = ['Oura Ring 5', 'HoneyBaked Ham holiday set', 'Houston EM logo t-shirt'];
   protected readonly labels = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
