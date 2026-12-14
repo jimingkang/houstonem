@@ -85,15 +85,6 @@ type CustomerProfile = {
               } @empty { <p>No inquiries.</p> }
               @if (record.inquiries?.length) { <button type="button" class="text-link" (click)="switchTo('inquiries')">Open inquiries ↗</button> }
             </section>
-            <section class="card"><h2>Services ({{ record.orders.length }})</h2>
-              @for (order of record.orders; track order.id) {
-                <article class="record-row"><strong>{{ order.status }} · {{ money(order.subtotal_cents / 100) }} USD</strong><small>{{ order.id }} · {{ order.created_at.slice(0, 10) }}</small>
-                  <ul>@for (item of order.items; track $index) { <li>{{ item.name }} × {{ item.quantity }}</li> }</ul>
-                  <ng-container [ngTemplateOutlet]="orderStatus" [ngTemplateOutletContext]="{ $implicit: order }"></ng-container>
-                </article>
-              } @empty { <p>No services.</p> }
-              @if (record.orders.length) { <button type="button" class="text-link" (click)="showOrders(record.customer)">View service details ↗</button> }
-            </section>
           </div>
         } @else {
           <p class="meta" role="status">{{ total() }} {{ view() === 'orders' ? 'services' : view() === 'feedback' ? (total() === 1 ? 'feedback entry' : 'feedback entries') : view() }} found@if (view() === 'feedback' && average() !== null) { · average rating {{ average()!.toFixed(1) }} / 5 }</p>
