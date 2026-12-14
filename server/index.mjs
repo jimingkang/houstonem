@@ -17,6 +17,7 @@ import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
 import { adminOrderFilesPath, orderFilesPath, uploadOrderFiles, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
+import { attachment, reportFilesPath, reportTree } from './report-files.mjs';
 import { createFeedbackHandler, publicFeedback } from './feedback.mjs';
 import { createStaticHandler } from './static.mjs';
 const derive = promisify(scrypt);
@@ -64,7 +65,7 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         const allowed = process.env.APP_ORIGIN ? [process.env.APP_ORIGIN] : [`http://${req.headers.host}`,`https://${req.headers.host}`];
         if (origin && !allowed.includes(origin)) return json(403,{error:'Invalid request origin.'});
         const media = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
-        const requiredMedia = reportUploadPath.test(path) || orderFilesPath.test(path) || adminOrderFilesPath.test(path) ? 'multipart/form-data' : 'application/json';
+        const requiredMedia = reportUploadPath.test(path) || reportFilesPath.test(path) || orderFilesPath.test(path) || adminOrderFilesPath.test(path) ? 'multipart/form-data' : 'application/json';
         if (media !== requiredMedia) return json(415,{error:'Expected ' + requiredMedia + '.'});
       }
       const token = /(?:^|;\s*)hem_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
@@ -104,13 +105,15 @@ export function createPortalServer(db = openDatabase(), options = {}) {
         return json(200,{ok:true});
       }
       if (path === '/api/portal' && req.method === 'GET') return json(200,{customer:asCustomer(user),orders:await customerOrders(db,user.id),inquiries:await customerInquiries(db,user.id),subscriptions:await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=?').all(user.id),reports:await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename FROM reports WHERE customer_id=? ORDER BY id DESC').all(user.id)});
+      // The client's report folders and files, read-only.
+      if (path === '/api/reports/files' && req.method === 'GET') return json(200,await reportTree(db,user.id,{client:true}));
       if (orderFilesPath.test(path) && req.method === 'POST') return await uploadOrderFiles(req,json,db,user,path);
       if (req.method === 'GET' && await sendOrderFile(res,json,db,path,user.id)) return;
       const match = /^\/api\/reports\/(\d+)\/download$/.exec(path);
       if (match && req.method === 'GET') {
         const report = await db.prepare("SELECT * FROM reports WHERE id=? AND customer_id=? AND status='Ready' AND content IS NOT NULL").get(Number(match[1]),user.id);
         if (!report) return json(404,{error:'Report not available.'});
-        res.writeHead(200,{'Content-Type':report.mime || 'application/octet-stream','Content-Disposition':`attachment; filename="${report.filename.replace(/[^a-zA-Z0-9._-]/g,'_')}"`});
+        res.writeHead(200,{'Content-Type':report.mime || 'application/octet-stream','Content-Disposition':attachment(report.filename)});
         return res.end(Buffer.from(report.content));
       }
       return json(404,{error:'Not found.'});

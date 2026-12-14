@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { SERVICES } from '../../data/site.data';
 import { QuoteForm } from '../../shared/quote-form';
 import { QuoteDialog } from '../../shared/quote-dialog';
+import { ReportBrowser } from '../../shared/report-browser';
 import { quoteSampleCount, SERVICE_PRICING } from '../../data/service-pricing';
 interface OrderFile { id: number; filename: string; size: number; uploaded_by: 'customer' | 'lab'; created_at: string }
 const MAX_FILE_MB = 20;
@@ -15,7 +16,7 @@ interface PortalData {
   reports: { id: number; title: string; sample_id: string; analysis: string; status: string; issued_at: string | null; filename: string | null }[];
 }
 @Component({
-  selector: 'app-client-portal', imports: [FormsModule, RouterLink, QuoteForm, QuoteDialog],
+  selector: 'app-client-portal', imports: [FormsModule, RouterLink, QuoteForm, QuoteDialog, ReportBrowser],
   template: `
     <section class="portal"><div class="container">
       @if (loading()) { <div class="loading" role="status">Loading your client workspace…</div> }
@@ -36,7 +37,7 @@ interface PortalData {
         @if(error()){<p class="error" role="alert">{{error()}}</p>}
         <div class="stats"><div><span>Inquiries</span><strong>{{inquiryCount()}}</strong></div><div><span>Analysis Reports</span><strong>{{readyReports()}}</strong></div><div><span>Laboratory support</span><a href="mailto:LAB@houstonem.com">Contact your expert ↗</a></div></div>
         <div class="workspace">
-        <section class="reports"><div class="reports-head"><div><h2 class="sr-only">Analysis reports</h2><span class="eyebrow" aria-hidden="true">ANALYSIS REPORTS</span></div><label class="search"><span class="sr-only">Search reports</span><input type="search" placeholder="Search title, project or analysis…" [(ngModel)]="query"></label></div><div class="table-scroll"><table><thead><tr><th>Report / project</th><th>Analysis</th><th>Date</th><th>Status</th><th><span class="sr-only">Download</span></th></tr></thead><tbody>@for(report of filteredReports(); track report.id){<tr><td><strong>{{report.title}}</strong><small>{{report.sample_id}}</small></td><td>{{report.analysis}}</td><td>{{report.issued_at || '—'}}</td><td><span class="status" [class.pending]="report.status!=='Ready'">{{report.status}}</span></td><td>@if(report.status==='Ready' && report.filename){<button class="download" [disabled]="downloading()===report.id" (click)="download(report.id, report.filename)">{{downloading()===report.id ? 'Downloading…' : 'PDF ↓'}}</button>} @else {<span>—</span>}</td></tr>} @empty {<tr><td colspan="5" class="empty">{{query ? 'No reports match your search.' : 'Your reports will appear here when your laboratory publishes them.'}}</td></tr>}</tbody></table></div></section></div>
+        <section class="reports"><div class="reports-head"><div><h2 class="sr-only">Analysis reports</h2><span class="eyebrow" aria-hidden="true">ANALYSIS REPORTS</span></div></div><app-report-browser mode="client" /></section></div>
         <section class="orders"><div class="reports-head"><div><h2 class="sr-only">Inquiries</h2><span class="eyebrow" aria-hidden="true">INQUIRIES</span></div><div class="order-actions"><button type="button" class="btn btn-primary" (click)="inquiry.open()">Inquiry about my project ↗</button></div></div><p class="order-note">Send an inquiry about your project and the lab will get in touch to discuss it. Your reports appear under Analysis Reports above.</p>
         @for(inquiry of portal.inquiries ?? []; track inquiry.id){<article class="order"><div><span class="badges"><span class="kind inquiry">Project inquiry</span><span class="status pending">{{ inquiry.status === 'Open' ? 'Under discussion' : 'Closed' }}</span></span><small>{{inquiry.created_at.slice(0,10)}}</small></div><code>{{inquiry.id}}</code>
           <p class="notes inquiry-text">{{ inquiry.project }}</p>
@@ -90,7 +91,7 @@ export class PortalPage implements OnInit {
   /** Shows the shared quote form in registration mode; ?register=1 opens it directly. */
   protected readonly registering = signal(this.route.snapshot.queryParamMap.get('register') === '1');
   protected readonly loading=signal(true); protected readonly busy=signal(false); protected readonly error=signal('');
-  protected readonly data=signal<PortalData|null>(null); protected readonly downloading=signal<number|null>(null);
+  protected readonly data=signal<PortalData|null>(null);
   protected email=''; protected password=''; protected query='';
   /** The quote form created the account and signed the visitor in: show their workspace. */
   protected readonly justRegistered = signal(false);
@@ -116,6 +117,4 @@ export class PortalPage implements OnInit {
     catch{this.uploadError.set('Unable to upload the files. Please try again.');}finally{this.uploading.set(null);picker.value='';}}
   protected inquiryCount() { return (this.data()?.inquiries ?? []).length; }
   protected readyReports(){return this.data()?.reports.filter(r=>r.status==='Ready'&&r.filename).length || 0;}
-  protected filteredReports(){const query=this.query.trim().toLowerCase();return this.data()?.reports.filter(r=>`${r.title} ${r.sample_id} ${r.analysis}`.toLowerCase().includes(query)) || [];}
-  protected async download(id:number,filename:string){this.downloading.set(id);this.error.set('');try{const res=await fetch(`/api/reports/${id}/download`);if(res.status===401){this.data.set(null);this.error.set('Your session expired. Please sign in again.');return;}if(!res.ok)throw Error();const url=URL.createObjectURL(await res.blob());const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{this.error.set('Unable to download this report. Please try again or contact the lab.');}finally{this.downloading.set(null);}}
 }

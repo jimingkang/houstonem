@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { formatUsd } from '../../data/service-pricing';
+import { ReportBrowser } from '../../shared/report-browser';
 
 type Customer = { id: number; name: string; email: string; company: string; isAdmin: boolean; portalAccount: boolean; order_count: number; inquiry_count?: number; report_count?: number };
 type ReportRow = { id: number; customer_id: number; title: string; sample_id: string; analysis: string; status: string; issued_at: string | null; filename: string; has_file: boolean | number; customer_name: string; customer_email: string; customer_company: string };
@@ -28,7 +29,7 @@ type CustomerProfile = {
 
 @Component({
   selector: 'app-admin-page',
-  imports: [FormsModule, RouterLink, NgTemplateOutlet],
+  imports: [FormsModule, RouterLink, NgTemplateOutlet, ReportBrowser],
   template: `
     <section class="container admin">
       <a class="text-link" routerLink="/">← Laboratory website</a>
@@ -63,24 +64,11 @@ type CustomerProfile = {
           <div class="card"><span class="eyebrow">Customer record · #{{ record.customer.id }}</span><h2>{{ record.customer.name }}</h2>
             <p>{{ record.customer.portalAccount ? record.customer.email : 'Quote request only · no portal account' }} @if (record.customer.company) { · {{ record.customer.company }} }</p>
           </div>
+          <section class="card"><h2>Reports</h2>
+            <p class="muted">Folders named after a service or project. The customer sees the same folders in the Client Portal and can download every file.</p>
+            <app-report-browser mode="admin" [customerId]="record.customer.id" />
+          </section>
           <div class="record-grid">
-            <section class="card"><h2>Reports ({{ record.reports.length }})</h2>
-              <details class="manage"><summary>Upload report</summary>
-                <form #reportForm="ngForm" (ngSubmit)="uploadReport(record.customer.id, reportForm, reportFile)">
-                  <label>Report title<input name="title" ngModel required maxlength="150"></label>
-                  <label>Project ID<input name="sample_id" ngModel required maxlength="100"></label>
-                  <label>Analysis type<input name="analysis" ngModel required maxlength="120"></label>
-                  <label>PDF report (up to 25 MB)<input #reportFile type="file" accept=".pdf,application/pdf" (change)="fileChosen.set(!!reportFile.files?.length)"></label>
-                  <button type="submit" class="btn btn-primary" [disabled]="reportForm.invalid || !fileChosen() || saving()">Upload report</button>
-                  <small>The report becomes visible to this customer when the upload completes.</small>
-                </form>
-              </details>
-              @for (report of record.reports; track report.id) {
-                <article class="record-row"><strong>{{ report.title }}</strong><p>{{ report.sample_id }} · {{ report.analysis }} · {{ report.status }}</p><small>{{ report.issued_at || 'No issue date' }}</small>
-                  @if (report.has_file) { <a class="text-link" [href]="'/api/admin/reports/' + report.id + '/download'">Download report ↓</a> }
-                </article>
-              } @empty { <p>No reports.</p> }
-            </section>
             <section class="card"><h2>Inquiries ({{ record.inquiries?.length ?? 0 }})</h2>
               @for (inquiry of record.inquiries ?? []; track inquiry.id) {
                 <article class="record-row"><strong>{{ inquiry.status }}</strong><small>{{ inquiry.id }} · {{ inquiry.created_at.slice(0, 10) }}</small><p class="notes">{{ inquiry.project }}</p></article>
@@ -98,20 +86,15 @@ type CustomerProfile = {
               } @empty { <tr><td colspan="6">No matching customers.</td></tr> }</tbody>
             </table></div>
           } @else if (view() === 'reports') {
-            <details class="manage" open><summary>Upload a report for a customer</summary>
-              <form #labReportForm="ngForm" (ngSubmit)="uploadReport(+labReportForm.value.customer, labReportForm, labReportFile)">
-                <label>Customer<select name="customer" ngModel required>
-                  <option value="">Choose a customer</option>
-                  @for (option of customerOptions(); track option.id) { <option [value]="option.id">{{ option.name }}{{ option.company ? ' · ' + option.company : '' }}{{ option.email ? ' · ' + option.email : '' }} (#{{ option.id }})</option> }
-                </select></label>
-                <label>Report title<input name="title" ngModel required maxlength="150"></label>
-                <label>Project ID<input name="sample_id" ngModel required maxlength="100"></label>
-                <label>Analysis type<input name="analysis" ngModel required maxlength="120"></label>
-                <label>PDF report (up to 25 MB)<input #labReportFile type="file" accept=".pdf,application/pdf" (change)="fileChosen.set(!!labReportFile.files?.length)"></label>
-                <button type="submit" class="btn btn-primary" [disabled]="labReportForm.invalid || !fileChosen() || saving()">Upload report</button>
-                <small>The report appears in that customer's Client Portal as soon as the upload completes.</small>
-              </form>
-            </details>
+            <section class="card files-card"><h2>Customer report files</h2>
+              <label class="choose">Customer<select (change)="filesCustomer.set(+$any($event.target).value || null)">
+                <option value="">Choose a customer to open their folders</option>
+                @for (option of customerOptions(); track option.id) { <option [value]="option.id" [selected]="filesCustomer() === option.id">{{ option.name }}{{ option.company ? ' · ' + option.company : '' }}{{ option.email ? ' · ' + option.email : '' }} (#{{ option.id }})</option> }
+              </select></label>
+              @if (filesCustomer(); as customerId) { <app-report-browser mode="admin" [customerId]="customerId" /> }
+              @else { <p class="muted">Create folders named after a service or project, upload reports into them, and rename, move or delete files. The customer sees the same folders in the Client Portal.</p> }
+            </section>
+            <h2 class="all-files">All report files</h2>
             <div class="table-scroll"><table>
               <thead><tr><th scope="col">Report</th><th scope="col">Customer</th><th scope="col">Project ID</th><th scope="col">Analysis</th><th scope="col">Issued</th><th scope="col">File</th></tr></thead>
               <tbody>@for (report of reports(); track report.id) {
@@ -210,6 +193,7 @@ type CustomerProfile = {
     .service-reports { margin-top: 1rem; border: 1px solid var(--line); background: #f6f9f6; padding: .6rem; font-size: .85rem; }
     .service-reports ul { margin: .4rem 0 0; }
     .muted { color: var(--muted); font-size: .85rem; }
+    .files-card{display:grid;gap:.75rem}.choose{display:grid;gap:.2rem;font-size:.8rem;font-weight:600;max-width:36rem}.choose select{padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.all-files{font-size:1.1rem;margin:1rem 0 0}
     .order summary .head-right{display:flex;justify-content:flex-end;align-items:flex-start;gap:1rem;flex-wrap:wrap}.order summary .head-right .danger{margin-top:0;justify-content:flex-end;cursor:default}
     .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
     .btn-danger { background: #b3261e; color: #fff; border: 1px solid #b3261e; }
@@ -246,6 +230,8 @@ export class AdminPage implements OnInit {
   protected readonly inquiries = signal<Inquiry[]>([]);
   protected readonly reports = signal<ReportRow[]>([]);
   protected readonly customerOptions = signal<CustomerOption[]>([]);
+  /** The customer whose report folders the Reports tab shows. */
+  protected readonly filesCustomer = signal<number | null>(null);
   protected readonly feedback = signal<Feedback[]>([]);
   protected readonly average = signal<number | null>(null);
   protected readonly customerFilter = signal<Customer | null>(null);
@@ -340,24 +326,6 @@ export class AdminPage implements OnInit {
     if (status === 'Awaiting lab confirmation' || status === 'Price set') return ['Price set', 'Confirmed - awaiting payment', 'Cancelled'];
     if (status === 'Confirmed - awaiting payment') return ['Fulfilled', 'Cancelled'];
     return [];
-  }
-
-  protected async uploadReport(customerId: number, form: NgForm, input: HTMLInputElement) {
-    const file = input.files?.[0];
-    if (form.invalid || !file) return;
-    if (file.size > 25 * 1024 * 1024) {
-      this.notice.set('');
-      this.actionError.set('The PDF must be no larger than 25 MB.');
-      return;
-    }
-    const body = new FormData();
-    for (const key of ['title','sample_id','analysis']) body.set(key, form.value[key]);
-    body.set('file', file);
-    if (await this.save('customers/' + customerId + '/reports', body, 'Report uploaded.')) {
-      form.resetForm();
-      input.value = '';
-      this.fileChosen.set(false);
-    }
   }
 
   protected clientFiles(order: Pick<Order, 'files'>) {

@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { addCustomer } from './db.mjs';
+import { backends } from './test-backends.mjs';
+import { createPortalServer } from './index.mjs';
+
+for (const backend of backends) test('the lab files reports in folders per client; each client browses and downloads only their own' + ` (${backend.name})`, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'hem-report-files-'));
+  const db = await backend.open(dir);
+  const client = await addCustomer(db, 'client@example.com', 'client-password-123', 'Client', 'Client Inc');
+  const other = await addCustomer(db, 'other@example.com', 'other-password-123', 'Other', 'Other Inc');
+  const staff = await addCustomer(db, 'admin@example.com', 'admin-password-123', 'Lab', 'HEM');
+  await db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
+  // A report uploaded before folders existed.
+  await db.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,issued_at,filename,mime,content) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(client, 'Old report', 'P-1', 'SEM', 'Ready', '2026-01-02', 'old.pdf', 'application/pdf', Buffer.from('%PDF-old'));
+  const server = createPortalServer(db);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const signIn = async (email, password) => {
+    const response = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+    assert.equal(response.status, 200);
+    return response.headers.get('set-cookie').split(';')[0];
+  };
+  const get = async (path, cookie) => fetch(base + path, { headers: { Cookie: cookie } });
+  const post = (path, cookie, body) => fetch(base + path, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const upload = (customerId, cookie, folderId, files) => {
+    const body = new FormData();
+    if (folderId !== null) body.set('folder_id', String(folderId));
+    for (const [name, content] of files) body.append('files', new Blob([content]), name);
+    return fetch(`${base}/api/admin/customers/${customerId}/files`, { method: 'POST', headers: { Cookie: cookie }, body });
+  };
+  try {
+    const admin = await signIn('admin@example.com', 'admin-password-123');
+    const buyer = await signIn('client@example.com', 'client-password-123');
+
+    // Folders named after a service or project, nested.
+    const sem = await (await post(`/api/admin/customers/${client}/folders`, admin, { name: 'SEM-EDX Analysis' })).json();
+    assert.ok(sem.id);
+    assert.equal((await post(`/api/admin/customers/${client}/folders`, admin, { name: 'sem-edx analysis' })).status, 409);
+    const batch = await (await post(`/api/admin/customers/${client}/folders`, admin, { name: 'Batch 7', parent_id: sem.id })).json();
+    const ftir = await (await post(`/api/admin/customers/${client}/folders`, admin, { name: '项目 FTIR' })).json();
+    assert.equal((await post(`/api/admin/customers/${other}/folders`, admin, { name: 'X', parent_id: sem.id })).status, 404, 'parent of another client');
+    assert.equal((await post(`/api/admin/customers/${client}/folders`, buyer, { name: 'Mine' })).status, 403);
+
+    // Uploads: several files, PDF and other types; duplicates get a new name.
+    const first = await upload(client, admin, sem.id, [['Report.pdf', '%PDF-1.4 a'], ['data.xlsx', 'xlsx-bytes']]);
+    assert.equal(first.status, 201);
+    const second = await (await upload(client, admin, sem.id, [['Report.pdf', '%PDF-1.4 b']])).json();
+    assert.equal(second.uploaded[0].filename, 'Report (2).pdf');
+    assert.equal((await upload(client, admin, sem.id, [['fake.pdf', 'not a pdf']])).status, 400);
+    assert.equal((await upload(client, admin, sem.id, [['run.exe', 'MZ']])).status, 400);
+    assert.equal((await upload(client, admin, 999999, [['a.pdf', '%PDF-']])).status, 404);
+    assert.equal((await upload(client, buyer, sem.id, [['a.pdf', '%PDF-']])).status, 403);
+    const chinese = await (await upload(client, admin, ftir.id, [['光谱报告.pdf', '%PDF-1.4 c']])).json();
+
+    // Rename keeps the type, move checks the destination, folders cannot move into themselves.
+    const tree = await (await get(`/api/admin/customers/${client}/files`, admin)).json();
+    assert.deepEqual(tree.folders.map(f => [f.name, f.parent_id]).sort(), [['Batch 7', sem.id], ['SEM-EDX Analysis', null], ['项目 FTIR', null]].sort());
+    const old = tree.files.find(f => f.filename === 'old.pdf');
+    assert.equal(old.folder_id, null, 'earlier reports stay at the top level');
+    const xlsx = tree.files.find(f => f.filename === 'data.xlsx');
+    assert.equal(xlsx.size, 10);
+    assert.equal((await (await post(`/api/admin/reports/${xlsx.id}/rename`, admin, { name: 'Raw data' })).json()).filename, 'Raw data.xlsx');
+    assert.equal((await post(`/api/admin/reports/${old.id}/move`, admin, { folder_id: batch.id })).status, 200);
+    const otherFolder = await (await post(`/api/admin/customers/${other}/folders`, admin, { name: 'Other project' })).json();
+    assert.equal((await post(`/api/admin/reports/${old.id}/move`, admin, { folder_id: otherFolder.id })).status, 404, 'no moving into another client');
+    assert.equal((await post(`/api/admin/folders/${sem.id}/move`, admin, { parent_id: batch.id })).status, 400);
+    assert.equal((await post(`/api/admin/folders/${batch.id}/rename`, admin, { name: 'Batch 7 – final' })).status, 200);
+
+    // The client sees the same tree, read-only, and downloads only their own files.
+    const mine = await (await get('/api/reports/files', buyer)).json();
+    assert.equal(mine.folders.length, 3);
+    assert.deepEqual(mine.files.map(f => f.filename).sort(), ['Raw data.xlsx', 'Report (2).pdf', 'Report.pdf', 'old.pdf', '光谱报告.pdf'].sort());
+    const download = await get(`/api/reports/${chinese.uploaded[0].id}/download`, buyer);
+    assert.equal(download.status, 200);
+    assert.equal(download.headers.get('content-type'), 'application/pdf');
+    assert.match(download.headers.get('content-disposition'), /filename\*=UTF-8''%E5%85%89/);
+    assert.equal(await download.text(), '%PDF-1.4 c');
+    const outsider = await signIn('other@example.com', 'other-password-123');
+    assert.equal((await get(`/api/reports/${chinese.uploaded[0].id}/download`, outsider)).status, 404);
+    assert.deepEqual((await (await get('/api/reports/files', outsider)).json()).files, []);
+    assert.equal((await get(`/api/admin/customers/${client}/files`, buyer)).status, 403);
+    assert.equal((await post(`/api/admin/reports/${old.id}/delete`, buyer, {})).status, 403);
+    assert.equal((await get('/api/reports/files', '')).status, 401);
+
+    // Deleting a folder removes its subfolders and their files.
+    const removed = await (await post(`/api/admin/folders/${sem.id}/delete`, admin, {})).json();
+    assert.deepEqual([removed.folders, removed.files], [2, 4]);
+    const after = await (await get(`/api/admin/customers/${client}/files`, admin)).json();
+    assert.deepEqual(after.folders.map(f => f.name), ['项目 FTIR']);
+    assert.deepEqual(after.files.map(f => f.filename), ['光谱报告.pdf']);
+    assert.equal((await post(`/api/admin/reports/${chinese.uploaded[0].id}/delete`, admin, {})).status, 200);
+    assert.deepEqual((await (await get('/api/reports/files', buyer)).json()).files, []);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    await db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

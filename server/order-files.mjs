@@ -9,7 +9,7 @@ const MAX_FILES_PER_UPLOAD = 5;
 const MAX_FILES_PER_ORDER = 30;
 
 // The stored type comes from the extension, never from what the browser claims.
-const TYPES = {
+export const TYPES = {
   pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
   tif: 'image/tiff', tiff: 'image/tiff', bmp: 'image/bmp', txt: 'text/plain', csv: 'text/csv',
   doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
