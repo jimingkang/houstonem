@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Rayleigh, Stokes and anti-Stokes scattering</title><rect width="800" height="500" fill="#fff"/>
+<defs><marker id="mk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f1d21"/></marker><marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00787c"/></marker><marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker><marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2a6fdb"/></marker></defs>
+<line x1="120" y1="300" x2="640" y2="300" stroke="#0f1d21" stroke-width="2"/>
+<text x="650" y="305" font-size="13" font-weight="400" fill="#0f1d21" text-anchor="start">v = 0 (ground state)</text>
+<line x1="120" y1="250" x2="640" y2="250" stroke="#0f1d21" stroke-width="2"/>
+<text x="650" y="255" font-size="13" font-weight="400" fill="#0f1d21" text-anchor="start">v = 1 (vibrational level)</text>
+<line x1="120" y1="80" x2="640" y2="80" stroke="#0f1d21" stroke-dasharray="6 5"/>
+<text x="650" y="85" font-size="13" font-weight="400" fill="#5b6b70" text-anchor="start">virtual states</text>
+<line x1="120" y1="130" x2="640" y2="130" stroke="#0f1d21" stroke-dasharray="6 5"/>
+<line x1="162" y1="300" x2="162" y2="88" stroke="#2a6fdb" stroke-width="4" marker-end="url(#mb)"/>
+<line x1="198" y1="80" x2="198" y2="292" stroke="#2a6fdb" stroke-width="4" marker-end="url(#mb)"/>
+<text x="180" y="345" font-size="15" font-weight="600" fill="#2a6fdb" text-anchor="middle">Rayleigh</text>
+<text x="180" y="363" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">same energy (elastic)</text>
+<line x1="342" y1="300" x2="342" y2="88" stroke="#2a6fdb" stroke-width="4" marker-end="url(#mb)"/>
+<line x1="378" y1="80" x2="378" y2="242" stroke="#c0392b" stroke-width="4" marker-end="url(#mr)"/>
+<text x="360" y="345" font-size="15" font-weight="600" fill="#c0392b" text-anchor="middle">Stokes</text>
+<text x="360" y="363" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">loses one vibration</text>
+<line x1="522" y1="250" x2="522" y2="138" stroke="#2a6fdb" stroke-width="4" marker-end="url(#mb)"/>
+<line x1="558" y1="130" x2="558" y2="292" stroke="#00787c" stroke-width="4" marker-end="url(#mg)"/>
+<text x="540" y="345" font-size="15" font-weight="600" fill="#00787c" text-anchor="middle">Anti-Stokes</text>
+<text x="540" y="363" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">gains one vibration</text>
+<text x="60" y="40" font-size="14" font-weight="600" fill="#0f1d21" text-anchor="start">Laser photon in (blue) and scattered photon out</text>
+<line x1="120" y1="470" x2="640" y2="470" stroke="#0f1d21"/>
+<path d="M366 470 Q 380 390 394 470" fill="#2a6fdb" fill-opacity=".8"/>
+<path d="M286 470 Q 300 434 314 470" fill="#00787c" fill-opacity=".8"/>
+<path d="M446 470 Q 460 410 474 470" fill="#c0392b" fill-opacity=".8"/>
+<text x="380" y="424" font-size="12" font-weight="600" fill="#2a6fdb" text-anchor="middle">Rayleigh (laser)</text>
+<text x="300" y="446" font-size="12" font-weight="600" fill="#00787c" text-anchor="middle">anti-Stokes</text>
+<text x="460" y="434" font-size="12" font-weight="600" fill="#c0392b" text-anchor="middle">Stokes</text>
+<text x="640" y="490" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="end">Raman spectra plot the Stokes side as shift from the laser (cm⁻¹)</text>
+<text x="120" y="490" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="start">higher energy</text>
+<text x="790" y="494" font-size="11" text-anchor="end" fill="#8a989c">Schematic · HEM</text></svg>

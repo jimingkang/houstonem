@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Infrared band regions of common functional groups</title><rect width="800" height="500" fill="#fff"/>
+<rect x="595.8" y="42" width="174.2" height="374" fill="#f2b705" fill-opacity=".12"/>
+<text x="682.9" y="58" font-size="13" font-weight="600" text-anchor="middle" fill="#8a6d00">Fingerprint region</text>
+<line x1="200.0" y1="66" x2="200.0" y2="416" stroke="#0f1d21" stroke-opacity=".08"/>
+<line x1="279.2" y1="66" x2="279.2" y2="416" stroke="#0f1d21" stroke-opacity=".08"/>
+<line x1="358.3" y1="66" x2="358.3" y2="416" stroke="#0f1d21" stroke-opacity=".08"/>
+<line x1="437.5" y1="66" x2="437.5" y2="416" stroke="#0f1d21" stroke-opacity=".08"/>
+<line x1="516.7" y1="66" x2="516.7" y2="416" stroke="#0f1d21" stroke-opacity=".08"/>
+<line x1="595.8" y1="66" x2="595.8" y2="416" stroke="#0f1d21" stroke-opacity=".08"/>
+<line x1="675.0" y1="66" x2="675.0" y2="416" stroke="#0f1d21" stroke-opacity=".08"/>
+<line x1="754.2" y1="66" x2="754.2" y2="416" stroke="#0f1d21" stroke-opacity=".08"/>
+<text x="190" y="84" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">O–H stretch</text>
+<text x="190" y="98" font-size="11" text-anchor="end" fill="#5b6b70">alcohols, acids, water</text>
+<rect x="263.3" y="76" width="63.3" height="18" rx="3" fill="#00787c" fill-opacity=".85"/>
+<text x="190" y="118" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">N–H stretch</text>
+<text x="190" y="132" font-size="11" text-anchor="end" fill="#5b6b70">amines, amides</text>
+<rect x="279.2" y="110" width="31.7" height="18" rx="3" fill="#00787c" fill-opacity=".85"/>
+<text x="190" y="152" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">C–H stretch</text>
+<text x="190" y="166" font-size="11" text-anchor="end" fill="#5b6b70">alkanes, alkenes, aromatics</text>
+<rect x="342.5" y="144" width="39.6" height="18" rx="3" fill="#00787c" fill-opacity=".85"/>
+<text x="190" y="186" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">C≡N, C≡C</text>
+<text x="190" y="200" font-size="11" text-anchor="end" fill="#5b6b70">nitriles, alkynes</text>
+<rect x="475.5" y="178" width="25.3" height="18" rx="3" fill="#06343a" fill-opacity=".85"/>
+<text x="190" y="220" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">C=O stretch</text>
+<text x="190" y="234" font-size="11" text-anchor="end" fill="#5b6b70">esters, ketones, acids, amides</text>
+<rect x="551.5" y="212" width="20.6" height="18" rx="3" fill="#c0392b" fill-opacity=".85"/>
+<text x="190" y="254" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">C=C, aromatic ring</text>
+<text x="190" y="268" font-size="11" text-anchor="end" fill="#5b6b70">alkenes, styrenics, aromatics</text>
+<rect x="567.3" y="246" width="36.4" height="18" rx="3" fill="#06343a" fill-opacity=".85"/>
+<text x="190" y="288" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">C–H bend</text>
+<text x="190" y="302" font-size="11" text-anchor="end" fill="#5b6b70">CH₂ and CH₃ groups</text>
+<rect x="600.6" y="280" width="19.0" height="18" rx="3" fill="#00787c" fill-opacity=".85"/>
+<text x="190" y="322" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">C–O stretch</text>
+<text x="190" y="336" font-size="11" text-anchor="end" fill="#5b6b70">esters, ethers, alcohols</text>
+<rect x="627.5" y="314" width="47.5" height="18" rx="3" fill="#c0392b" fill-opacity=".85"/>
+<text x="190" y="356" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">Si–O stretch</text>
+<text x="190" y="370" font-size="11" text-anchor="end" fill="#5b6b70">silicones, silicates, glass</text>
+<rect x="654.4" y="348" width="20.6" height="18" rx="3" fill="#8a6d00" fill-opacity=".85"/>
+<text x="190" y="390" font-size="13" font-weight="600" text-anchor="end" fill="#0f1d21">C–F stretch</text>
+<text x="190" y="404" font-size="11" text-anchor="end" fill="#5b6b70">PTFE, fluoroelastomers</text>
+<rect x="627.5" y="382" width="31.7" height="18" rx="3" fill="#8a6d00" fill-opacity=".85"/>
+<line x1="200" y1="416" x2="770" y2="416" stroke="#0f1d21"/>
+<line x1="200.0" y1="416" x2="200.0" y2="422" stroke="#0f1d21"/><text x="200.0" y="438" font-size="13" text-anchor="middle">4000</text>
+<line x1="279.2" y1="416" x2="279.2" y2="422" stroke="#0f1d21"/><text x="279.2" y="438" font-size="13" text-anchor="middle">3500</text>
+<line x1="358.3" y1="416" x2="358.3" y2="422" stroke="#0f1d21"/><text x="358.3" y="438" font-size="13" text-anchor="middle">3000</text>
+<line x1="437.5" y1="416" x2="437.5" y2="422" stroke="#0f1d21"/><text x="437.5" y="438" font-size="13" text-anchor="middle">2500</text>
+<line x1="516.7" y1="416" x2="516.7" y2="422" stroke="#0f1d21"/><text x="516.7" y="438" font-size="13" text-anchor="middle">2000</text>
+<line x1="595.8" y1="416" x2="595.8" y2="422" stroke="#0f1d21"/><text x="595.8" y="438" font-size="13" text-anchor="middle">1500</text>
+<line x1="675.0" y1="416" x2="675.0" y2="422" stroke="#0f1d21"/><text x="675.0" y="438" font-size="13" text-anchor="middle">1000</text>
+<line x1="754.2" y1="416" x2="754.2" y2="422" stroke="#0f1d21"/><text x="754.2" y="438" font-size="13" text-anchor="middle">500</text>
+<text x="485.0" y="460" font-size="14" text-anchor="middle">Wavenumber (cm⁻¹)</text>
+<text x="790" y="494" font-size="11" text-anchor="end" fill="#8a989c">Typical ranges · Houston Electron Microscopy</text></svg>

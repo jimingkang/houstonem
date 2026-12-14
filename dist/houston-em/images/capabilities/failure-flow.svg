@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 340" width="900" height="340" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Metallurgical failure analysis sequence</title><rect width="900" height="340" fill="#fff"/>
+<defs><marker id="mk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f1d21"/></marker><marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00787c"/></marker><marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker><marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2a6fdb"/></marker></defs>
+<rect x="20.0" y="50" width="200" height="96" rx="8" fill="#06343a" stroke="#00787c"/>
+<text x="120.0" y="76" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">1. Background</text>
+<text x="120.0" y="98" font-size="12" font-weight="400" fill="#cfe6e7" text-anchor="middle">Service history, drawings,</text>
+<text x="120.0" y="115" font-size="12" font-weight="400" fill="#cfe6e7" text-anchor="middle">material spec, loads</text>
+<rect x="240.0" y="50" width="200" height="96" rx="8" fill="#e9f1f2" stroke="#00787c"/>
+<text x="340.0" y="76" font-size="15" font-weight="600" fill="#0f1d21" text-anchor="middle">2. Visual and photo</text>
+<text x="340.0" y="98" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">Document as received;</text>
+<text x="340.0" y="115" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">locate origin, beach marks</text>
+<rect x="460.0" y="50" width="200" height="96" rx="8" fill="#e9f1f2" stroke="#00787c"/>
+<text x="560.0" y="76" font-size="15" font-weight="600" fill="#0f1d21" text-anchor="middle">3. Non-destructive</text>
+<text x="560.0" y="98" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">Stereo microscopy,</text>
+<text x="560.0" y="115" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">dimensions, NDT as needed</text>
+<rect x="680.0" y="50" width="200" height="96" rx="8" fill="#e9f1f2" stroke="#00787c"/>
+<text x="780.0" y="76" font-size="15" font-weight="600" fill="#0f1d21" text-anchor="middle">4. Fractography</text>
+<text x="780.0" y="98" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">SEM of the fracture face:</text>
+<text x="780.0" y="115" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">fracture mode and origin</text>
+<rect x="680.0" y="196" width="200" height="96" rx="8" fill="#e9f1f2" stroke="#00787c"/>
+<text x="780.0" y="222" font-size="15" font-weight="600" fill="#0f1d21" text-anchor="middle">5. Chemistry</text>
+<text x="780.0" y="244" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">EDS of deposits and alloy;</text>
+<text x="780.0" y="261" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">bulk chemistry if needed</text>
+<rect x="460.0" y="196" width="200" height="96" rx="8" fill="#e9f1f2" stroke="#00787c"/>
+<text x="560.0" y="222" font-size="15" font-weight="600" fill="#0f1d21" text-anchor="middle">6. Metallography</text>
+<text x="560.0" y="244" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">Sections through origin:</text>
+<text x="560.0" y="261" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">microstructure, crack path</text>
+<rect x="240.0" y="196" width="200" height="96" rx="8" fill="#e9f1f2" stroke="#00787c"/>
+<text x="340.0" y="222" font-size="15" font-weight="600" fill="#0f1d21" text-anchor="middle">7. Mechanical</text>
+<text x="340.0" y="244" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">Hardness traverses;</text>
+<text x="340.0" y="261" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="middle">tensile or Charpy if needed</text>
+<rect x="20.0" y="196" width="200" height="96" rx="8" fill="#06343a" stroke="#00787c"/>
+<text x="120.0" y="222" font-size="15" font-weight="600" fill="#fff" text-anchor="middle">8. Root cause</text>
+<text x="120.0" y="244" font-size="12" font-weight="400" fill="#cfe6e7" text-anchor="middle">Report: mechanism, cause</text>
+<text x="120.0" y="261" font-size="12" font-weight="400" fill="#cfe6e7" text-anchor="middle">and recommendations</text>
+<line x1="223.0" y1="98.0" x2="236.0" y2="98.0" stroke="#00787c" stroke-width="2.5" marker-end="url(#mg)"/>
+<line x1="443.0" y1="98.0" x2="456.0" y2="98.0" stroke="#00787c" stroke-width="2.5" marker-end="url(#mg)"/>
+<line x1="663.0" y1="98.0" x2="676.0" y2="98.0" stroke="#00787c" stroke-width="2.5" marker-end="url(#mg)"/>
+<line x1="780.0" y1="149" x2="780.0" y2="192" stroke="#00787c" stroke-width="2.5" marker-end="url(#mg)"/>
+<line x1="677.0" y1="244.0" x2="664.0" y2="244.0" stroke="#00787c" stroke-width="2.5" marker-end="url(#mg)"/>
+<line x1="457.0" y1="244.0" x2="444.0" y2="244.0" stroke="#00787c" stroke-width="2.5" marker-end="url(#mg)"/>
+<line x1="237.0" y1="244.0" x2="224.0" y2="244.0" stroke="#00787c" stroke-width="2.5" marker-end="url(#mg)"/>
+<text x="890" y="332" font-size="11" text-anchor="end" fill="#8a989c">Steps are chosen for each case; evidence is preserved before destructive work · Houston Electron Microscopy</text></svg>

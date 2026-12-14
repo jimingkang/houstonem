@@ -38,6 +38,15 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/service-detail/service-detail').then((m) => m.ServiceDetailPage),
   },
   {
+    path: 'capabilities',
+    title: 'Capabilities' + suffix,
+    loadComponent: () => import('./pages/capabilities/capabilities').then((m) => m.CapabilitiesPage),
+  },
+  {
+    path: 'capabilities/:slug',
+    loadComponent: () => import('./pages/capabilities/capability-detail').then((m) => m.CapabilityDetailPage),
+  },
+  {
     path: 'industries',
     title: 'Industries' + suffix,
     loadComponent: () => import('./pages/industries/industries').then((m) => m.IndustriesPage),

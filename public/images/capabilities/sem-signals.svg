@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>SEM signals and interaction volume</title>
+  <defs>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fd3f7" stop-opacity=".2"/><stop offset="1" stop-color="#00a6c8"/></linearGradient>
+    <radialGradient id="vol" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#00787c" stop-opacity=".55"/><stop offset="1" stop-color="#00787c" stop-opacity=".12"/></radialGradient>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f1d21"/></marker>
+    <marker id="arc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker>
+    <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#06343a"/></marker>
+  </defs>
+  <rect width="800" height="500" fill="#fff"/>
+  <!-- specimen -->
+  <rect x="40" y="170" width="720" height="310" fill="#eef3f4"/>
+  <line x1="40" y1="170" x2="760" y2="170" stroke="#0f1d21" stroke-width="2"/>
+  <text x="52" y="468" font-size="14" fill="#5b6b70">Specimen</text>
+  <!-- beam -->
+  <polygon points="372,20 428,20 402,170 398,170" fill="url(#beam)"/>
+  <text x="440" y="44" font-size="15" font-weight="600" fill="#0f1d21">Primary electron beam</text>
+  <text x="440" y="63" font-size="13" fill="#5b6b70">(typically 1–30 kV)</text>
+  <!-- interaction volume teardrop -->
+  <path d="M400 170 C 392 172, 330 200, 312 270 C 296 340, 340 420, 400 425 C 460 420, 504 340, 488 270 C 470 200, 408 172, 400 170 Z" fill="url(#vol)" stroke="#00787c" stroke-width="1.5"/>
+  <!-- BSE zone -->
+  <path d="M400 170 C 393 172, 352 190, 344 228 C 340 252, 370 266, 400 266 C 430 266, 460 252, 456 228 C 448 190, 407 172, 400 170 Z" fill="#06343a" fill-opacity=".28" stroke="#06343a" stroke-dasharray="4 3"/>
+  <!-- SE zone -->
+  <rect x="378" y="170" width="44" height="7" fill="#f2b705"/>
+  <!-- SE escape -->
+  <path d="M388 168 q-20 -18 -40 -10 q-20 8 -46 -14" fill="none" stroke="#0f1d21" stroke-width="1.8" marker-end="url(#ar)"/>
+  <text x="60" y="92" font-size="15" font-weight="600" fill="#0f1d21">Secondary electrons (SE)</text>
+  <text x="60" y="110" font-size="13" fill="#5b6b70">escape from the top few nm → topography</text>
+  <!-- BSE escape -->
+  <path d="M430 240 L 520 104" fill="none" stroke="#06343a" stroke-width="2" marker-end="url(#arb)"/>
+  <path d="M370 245 L 318 150" fill="none" stroke="#06343a" stroke-width="2" marker-end="url(#arb)"/>
+  <text x="528" y="92" font-size="15" font-weight="600" fill="#06343a">Backscattered electrons (BSE)</text>
+  <text x="528" y="110" font-size="13" fill="#5b6b70">from ~0.1–1 µm → atomic-number contrast</text>
+  <!-- X-rays -->
+  <path d="M455.0 320.0 L458.8 319.1 L462.2 317.9 L465.0 316.3 L467.0 314.0 L468.0 311.0 L468.4 307.5 L468.3 303.7 L468.0 299.8 L468.1 296.0 L468.6 292.7 L470.0 290.0 L472.2 287.9 L475.3 286.4 L478.9 285.4 L482.7 284.5 L486.4 283.6 L489.6 282.2 L492.2 280.4 L493.8 277.9 L494.6 274.7 L494.8 271.1 L494.6 267.2 L494.4 263.3 L494.6 259.7 L495.4 256.5 L497.1 254.0 L499.6 252.2 L502.8 250.9 L506.5 249.9 L510.4 249.0 L514.0 248.0 L517.0 246.5 L519.2 244.4 L520.6 241.7 L521.1 238.3 L521.1 234.6 L520.9 230.7 L520.8 226.8 L521.1 223.4 L522.2 220.4 L524.2 218.2 L527.0 216.5 L530.4 215.3 L534.2 214.4 L538.0 213.5 L541.5 212.3 L544.2 210.7 L546.1 208.4 L547.2 205.4 L547.6 201.9 L547.4 198.1 L547.2 194.2 L547.2 190.4 L547.8 187.1 L549.2 184.4 L551.5 182.3 L554.5 180.9 L558.1 179.8 L561.9 178.9 L565.6 178.0 L568.9 176.6 L571.4 174.8 L573.0 172.2 L573.8 169.1 L573.9 165.5 L573.7 161.6 L573.6 157.7 L573.7 154.1 L574.6 150.9 L576.3 148.4 L582.8 149.6 L584.6 147.2 L586.4 144.8 L588.2 142.4 L590.0 140.0" fill="none" stroke="#c0392b" stroke-width="1.8" marker-end="url(#arc)"/>
+  <text x="560" y="262" font-size="15" font-weight="600" fill="#c0392b">Characteristic X-rays</text>
+  <text x="560" y="280" font-size="13" fill="#5b6b70">from ~1–3 µm at 20 kV</text>
+  <text x="560" y="297" font-size="13" fill="#5b6b70">→ elements (EDS)</text>
+  <!-- depth labels -->
+  <g font-size="13" fill="#0f1d21">
+    <line x1="250" y1="177" x2="370" y2="177" stroke="#b58a00" stroke-dasharray="3 3"/>
+    <text x="96" y="196">SE escape depth</text>
+    <line x1="250" y1="266" x2="350" y2="266" stroke="#06343a" stroke-dasharray="3 3"/>
+    <text x="110" y="270">BSE region</text>
+    <line x1="250" y1="425" x2="390" y2="425" stroke="#00787c" stroke-dasharray="3 3"/>
+    <text x="70" y="420">Interaction volume</text>
+    <text x="70" y="437" fill="#5b6b70">(X-ray generation)</text>
+  </g>
+  <text x="760" y="490" font-size="11" text-anchor="end" fill="#8a989c">Schematic, not to scale · Houston Electron Microscopy</text>
+</svg>

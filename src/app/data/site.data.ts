@@ -430,6 +430,7 @@ export const NAV = [
   { label: 'SEM/EDX', link: '/sem-edx' },
   { label: 'Micro FT-IR', link: '/micro-ftir' },
   { label: 'Services', link: '/services' },
+  { label: 'Capabilities', link: '/capabilities' },
   { label: 'Industries', link: '/industries' },
   { label: 'Feedback', link: '/feedback' },
   { label: 'Contact', link: '/contact' },

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Bragg's law</title><rect width="800" height="500" fill="#fff"/>
+<defs><marker id="mk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0f1d21"/></marker><marker id="mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#00787c"/></marker><marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c0392b"/></marker><marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2a6fdb"/></marker></defs>
+<line x1="80" y1="270" x2="720" y2="270" stroke="#06343a" stroke-width="1.5"/>
+<circle cx="100" cy="270" r="7" fill="#00787c"/>
+<circle cx="150" cy="270" r="7" fill="#00787c"/>
+<circle cx="200" cy="270" r="7" fill="#00787c"/>
+<circle cx="250" cy="270" r="7" fill="#00787c"/>
+<circle cx="300" cy="270" r="7" fill="#00787c"/>
+<circle cx="350" cy="270" r="7" fill="#00787c"/>
+<circle cx="400" cy="270" r="7" fill="#00787c"/>
+<circle cx="450" cy="270" r="7" fill="#00787c"/>
+<circle cx="500" cy="270" r="7" fill="#00787c"/>
+<circle cx="550" cy="270" r="7" fill="#00787c"/>
+<circle cx="600" cy="270" r="7" fill="#00787c"/>
+<circle cx="650" cy="270" r="7" fill="#00787c"/>
+<circle cx="700" cy="270" r="7" fill="#00787c"/>
+<line x1="80" y1="350" x2="720" y2="350" stroke="#06343a" stroke-width="1.5"/>
+<circle cx="100" cy="350" r="7" fill="#00787c"/>
+<circle cx="150" cy="350" r="7" fill="#00787c"/>
+<circle cx="200" cy="350" r="7" fill="#00787c"/>
+<circle cx="250" cy="350" r="7" fill="#00787c"/>
+<circle cx="300" cy="350" r="7" fill="#00787c"/>
+<circle cx="350" cy="350" r="7" fill="#00787c"/>
+<circle cx="400" cy="350" r="7" fill="#00787c"/>
+<circle cx="450" cy="350" r="7" fill="#00787c"/>
+<circle cx="500" cy="350" r="7" fill="#00787c"/>
+<circle cx="550" cy="350" r="7" fill="#00787c"/>
+<circle cx="600" cy="350" r="7" fill="#00787c"/>
+<circle cx="650" cy="350" r="7" fill="#00787c"/>
+<circle cx="700" cy="350" r="7" fill="#00787c"/>
+<line x1="80" y1="430" x2="720" y2="430" stroke="#06343a" stroke-width="1.5"/>
+<circle cx="100" cy="430" r="7" fill="#00787c"/>
+<circle cx="150" cy="430" r="7" fill="#00787c"/>
+<circle cx="200" cy="430" r="7" fill="#00787c"/>
+<circle cx="250" cy="430" r="7" fill="#00787c"/>
+<circle cx="300" cy="430" r="7" fill="#00787c"/>
+<circle cx="350" cy="430" r="7" fill="#00787c"/>
+<circle cx="400" cy="430" r="7" fill="#00787c"/>
+<circle cx="450" cy="430" r="7" fill="#00787c"/>
+<circle cx="500" cy="430" r="7" fill="#00787c"/>
+<circle cx="550" cy="430" r="7" fill="#00787c"/>
+<circle cx="600" cy="430" r="7" fill="#00787c"/>
+<circle cx="650" cy="430" r="7" fill="#00787c"/>
+<circle cx="700" cy="430" r="7" fill="#00787c"/>
+<text x="730" y="275" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="start">plane</text>
+<text x="730" y="355" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="start">plane</text>
+<line x1="170.4" y1="147.9" x2="400" y2="270" stroke="#c0392b" stroke-width="3"/>
+<line x1="400" y1="270" x2="629.6" y2="147.9" stroke="#c0392b" stroke-width="3" marker-end="url(#mr)"/>
+<line x1="20.0" y1="147.9" x2="400" y2="350" stroke="#2a6fdb" stroke-width="3"/>
+<line x1="400" y1="350" x2="780.0" y2="147.9" stroke="#2a6fdb" stroke-width="3" marker-end="url(#mb)"/>
+<line x1="400" y1="270" x2="366.8" y2="287.6" stroke="#0f1d21" stroke-dasharray="4 3"/>
+<line x1="366.8" y1="287.6" x2="400" y2="350" stroke="#f2b705" stroke-width="6" stroke-opacity=".85"/>
+<line x1="400" y1="270" x2="433.2" y2="287.6" stroke="#0f1d21" stroke-dasharray="4 3"/>
+<line x1="433.2" y1="287.6" x2="400" y2="350" stroke="#f2b705" stroke-width="6" stroke-opacity=".85"/>
+<line x1="650" y1="270" x2="650" y2="350" stroke="#0f1d21" marker-start="url(#mk)" marker-end="url(#mk)"/>
+<text x="658" y="315.0" font-size="16" font-weight="600" fill="#0f1d21" text-anchor="start">d</text>
+<path d="M330 270 A 70 70 0 0 1 338.2 237.1" fill="none" stroke="#0f1d21"/>
+<text x="306" y="260" font-size="16" font-weight="600" fill="#0f1d21" text-anchor="start">θ</text>
+<text x="60" y="60" font-size="14" font-weight="600" fill="#0f1d21" text-anchor="start">Incident X-rays</text>
+<text x="60" y="78" font-size="12" font-weight="400" fill="#5b6b70" text-anchor="start">wavelength λ (Cu Kα = 1.5406 Å)</text>
+<text x="620" y="60" font-size="14" font-weight="600" fill="#0f1d21" text-anchor="start">Diffracted X-rays</text>
+<rect x="250" y="440" width="300" height="44" rx="6" fill="#e9f1f2"/>
+<text x="400" y="469" font-size="22" font-weight="600" fill="#06343a" text-anchor="middle">nλ = 2d sin θ</text>
+<text x="600" y="466" font-size="13" font-weight="600" fill="#8a6d00" text-anchor="start">extra path = 2d sin θ</text>
+<rect x="580" y="455" width="14" height="14" fill="#f2b705"/>
+<text x="790" y="494" font-size="11" text-anchor="end" fill="#8a989c">Schematic · HEM</text></svg>

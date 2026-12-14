@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>Dual-beam FIB-SEM geometry</title><rect width="800" height="500" fill="#fff"/>
+<polygon points="407.0,5.0 407.0,115.0 420.0,115.0 430.0,137.0 440.0,115.0 453.0,115.0 453.0,5.0" fill="#06343a"/>
+<polygon points="144.0,135.7 230.7,203.4 238.7,193.2 262.2,198.9 251.0,177.4 259.0,167.2 172.3,99.5" fill="#00787c"/>
+<line x1="430" y1="137" x2="430" y2="360" stroke="#4fd3f7" stroke-width="4"/>
+<line x1="262.2" y1="198.9" x2="453.6" y2="348.5" stroke="#f28c28" stroke-width="4"/>
+<polygon points="337.7,448.2 421.4,341.0 452.9,365.7 470.1,343.6 438.6,319.0 497.7,243.3 560.8,292.6 400.7,497.5" fill="#dfe8ea" stroke="#0f1d21" stroke-width="1.5"/>
+<polygon points="410.1,347.4 442.1,306.4 446.0,309.5 414.0,350.5" fill="#8a8f99"/>
+<path d="M430 210 A 120 120 0 0 0 335.4 256.1" fill="none" stroke="#0f1d21" stroke-dasharray="4 3"/>
+<text x="368" y="202" font-size="15" font-weight="600" fill="#0f1d21">52°</text>
+<circle cx="430" cy="330" r="4" fill="#c0392b"/>
+<text x="470" y="65" font-size="15" font-weight="600" fill="#06343a" text-anchor="start">Electron column (SEM)</text>
+<text x="470" y="83" font-size="13" font-weight="400" fill="#5b6b70" text-anchor="start">images the cross-section</text>
+<text x="30" y="40" font-size="15" font-weight="600" fill="#00787c" text-anchor="start">Ion column (FIB)</text>
+<text x="30" y="58" font-size="13" font-weight="400" fill="#5b6b70" text-anchor="start">Ga⁺ ions, up to 30 kV: mills</text>
+<text x="575" y="325" font-size="13" font-weight="600" fill="#c0392b" text-anchor="start">Coincident point</text>
+<text x="575" y="342" font-size="13" font-weight="400" fill="#5b6b70" text-anchor="start">both beams meet here</text>
+<text x="560" y="400" font-size="14" font-weight="600" fill="#0f1d21" text-anchor="start">Specimen tilted 52°</text>
+<text x="560" y="418" font-size="13" font-weight="400" fill="#5b6b70" text-anchor="start">so the ion beam hits the surface</text>
+<text x="560" y="435" font-size="13" font-weight="400" fill="#5b6b70" text-anchor="start">at normal incidence</text>
+<text x="120" y="280" font-size="13" font-weight="600" fill="#0f1d21" text-anchor="start">Pt or C protective strap</text>
+<line x1="270" y1="284" x2="415.3" y2="343.9" stroke="#0f1d21"/>
+<text x="120" y="440" font-size="13" font-weight="600" fill="#0f1d21" text-anchor="start">Milled trench exposes</text>
+<text x="120" y="457" font-size="13" font-weight="600" fill="#0f1d21" text-anchor="start">the cross-section</text>
+<line x1="250" y1="436" x2="453.6" y2="348.5" stroke="#0f1d21"/>
+<text x="790" y="492" font-size="11" text-anchor="end" fill="#8a989c">Schematic, not to scale · tilt is 52–55° by instrument · HEM</text></svg>
