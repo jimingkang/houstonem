@@ -1,12 +1,13 @@
 import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { GetStarted } from '../../shared/get-started';
+import { ClientQuote } from '../../shared/client-quote';
 import { SERVICES } from '../../data/site.data';
 import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing';
 
 @Component({
   selector: 'app-services-page',
-  imports: [RouterLink, GetStarted],
+  imports: [RouterLink, GetStarted, ClientQuote],
   template: `
     <app-get-started />
     <section class="catalog-hero">
@@ -54,6 +55,7 @@ import { SERVICE_CATEGORIES, SERVICE_PRICING } from '../../data/service-pricing'
         </div>
       </div>
     </section>
+    <app-client-quote [index]="3" />
   `,
   styles: `
     .catalog-hero{background:#e9f1f2;border-bottom:1px solid var(--line);padding:clamp(2.5rem,6vw,5rem) 0}

@@ -6,12 +6,13 @@ import { PageHeader } from '../../shared/page-header';
 import { QuoteDialog } from '../../shared/quote-dialog';
 import { GetStarted } from '../../shared/get-started';
 import { CtaBand } from '../../shared/cta-band';
+import { ClientQuote } from '../../shared/client-quote';
 
 const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.title]));
 
 @Component({
   selector: 'app-industries-page',
-  imports: [NgOptimizedImage, RouterLink, PageHeader, QuoteDialog, CtaBand, GetStarted],
+  imports: [NgOptimizedImage, RouterLink, PageHeader, QuoteDialog, CtaBand, GetStarted, ClientQuote],
   template: `
     <app-page-header
       eyebrow="Industries we serve"
@@ -52,6 +53,8 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
         }
       </div>
     </section>
+
+    <app-client-quote [index]="9" />
 
     <app-quote-dialog #quote />
     <app-get-started />

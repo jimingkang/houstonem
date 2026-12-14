@@ -9,10 +9,11 @@ import { SemFrame } from '../../shared/sem-frame';
 import { CtaBand } from '../../shared/cta-band';
 import { NotFoundPage } from '../not-found/not-found';
 import { GetStarted } from '../../shared/get-started';
+import { ClientQuote, SERVICE_QUOTE } from '../../shared/client-quote';
 
 @Component({
   selector: 'app-service-detail-page',
-  imports: [RouterLink, PageHeader, SemFrame, CtaBand, NotFoundPage, GetStarted],
+  imports: [RouterLink, PageHeader, SemFrame, CtaBand, NotFoundPage, GetStarted, ClientQuote],
   template: `
     @if (service(); as s) {
       <app-get-started />
@@ -121,6 +122,8 @@ import { GetStarted } from '../../shared/get-started';
         </div>
       </section>
 
+      <app-client-quote [index]="quoteIndex()" />
+
       <app-cta-band />
     } @else {
       <app-not-found-page />
@@ -209,6 +212,7 @@ export class ServiceDetailPage {
   protected readonly service = computed(() => SERVICES.find((s) => s.slug === this.slug()));
   protected readonly pricing = computed(() => SERVICE_PRICING[this.slug()]);
   protected readonly expertise = computed(() => SERVICE_EXPERTISE[this.slug()]);
+  protected readonly quoteIndex = computed(() => SERVICE_QUOTE[this.slug()] ?? 1);
   protected readonly related = computed(() => {
     const index = SERVICES.findIndex((s) => s.slug === this.slug());
     return [1, 2, 3].map((offset) => SERVICES[(index + offset) % SERVICES.length]);
