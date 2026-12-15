@@ -9,6 +9,7 @@ import { CtaBand } from '../../shared/cta-band';
 import { ClientQuote } from '../../shared/client-quote';
 
 import { ALL_CAPABILITIES } from '../../data/capabilities';
+import { capabilityLink } from '../../data/service-links';
 
 const CAPABILITY_SHORT = new Map(ALL_CAPABILITIES.map((c) => [c.slug, c.short]));
 
@@ -82,7 +83,7 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
               </ul>
               <ul class="services" aria-label="Related services">
                 @for (slug of industry.services; track slug) {
-                  <li><a [routerLink]="['/services', slug]" class="mono">{{ serviceName(slug) }}</a></li>
+                  <li><a [routerLink]="capabilityLink(slug)" class="mono">{{ serviceName(slug) }}</a></li>
                 }
               </ul>
               <button type="button" class="btn btn-primary" (click)="quote.open()">Get Started ↗</button>
@@ -140,6 +141,7 @@ const SERVICE_NAMES = new Map(SERVICES.map(service => [service.slug, service.tit
   `,
 })
 export class IndustriesPage {
+  protected readonly capabilityLink = capabilityLink;
   protected readonly industries = INDUSTRIES;
   protected readonly lifecycle = LIFECYCLE;
   protected capabilityShort(slug: string) { return CAPABILITY_SHORT.get(slug) ?? slug; }

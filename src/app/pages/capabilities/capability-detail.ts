@@ -120,7 +120,6 @@ import { NotFoundPage } from '../not-found/not-found';
               <h2 id="equipment-title" class="h2">How HEM runs {{ t.short }}</h2>
               <p class="prose">{{ d.equipment }}</p>
               @if (d.equipmentDraft) { <p class="draft">[Draft: confirm] {{ d.equipmentDraft }}</p> }
-              @if (service(); as s) { <p><a class="btn btn-outline" [routerLink]="['/services', s.slug]">Request {{ s.short }} on the service page</a></p> }
             </section>
 
             <section id="cases" class="sec" aria-labelledby="cases-title">
@@ -158,9 +157,6 @@ import { NotFoundPage } from '../not-found/not-found';
             <p>A detailed page for this technique, with standard methods, sample types, materials, HEM’s equipment and case examples, is being prepared. In the meantime, contact the lab to discuss your samples and the scope of testing.</p>
           </div>
           <p class="draft">[Draft: confirm] Detailed write-up to come.</p>
-          @if (service(); as s) {
-            <p><a class="btn btn-outline" [routerLink]="['/services', s.slug]">See the {{ s.short }} service page</a></p>
-          }
         </section>
       }
 
