@@ -121,7 +121,7 @@ export async function submitServiceOrder(req, json, db, user, { allowSignup = ()
           VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(customer_id,request_id) DO NOTHING RETURNING id`)
           .get(proposedId,customerId,requestId,requestHash,account ? account.name : (name || user.name),email,account ? account.company : (company || user.company || ''),phone,contactMethod,project,new Date().toISOString());
         if (inserted) {
-          if (files.length) await storeInquiryFiles(tx, proposedId, files);
+          if (files.length) await storeInquiryFiles(db, tx, proposedId, files);
           return { id: proposedId, customerId, status: 201 };
         }
         const existing = await tx.prepare('SELECT id,request_hash FROM inquiries WHERE customer_id=? AND request_id=?').get(customerId,requestId);

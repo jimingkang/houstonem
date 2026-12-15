@@ -1,3 +1,4 @@
+import { transaction } from './transactions.mjs';
 // Files a client attaches to a quote request or order: sample photos, drawings,
 // data sheets, previous results. Stored in the database next to the order.
 export const orderFilesPath = /^\/api\/orders\/([a-zA-Z0-9_-]{1,100})\/files$/;
@@ -18,6 +19,44 @@ export const TYPES = {
   zip: 'application/zip',
 };
 export const ACCEPTED_EXTENSIONS = Object.keys(TYPES);
+
+/**
+ * Order and inquiry files are kept in the database. Large ones are stored in pieces (file_chunks),
+ * each small enough for MySQL's max_allowed_packet (the driver sends binary data as hex, twice its
+ * size), so hosting with a small packet limit, such as GoDaddy, still takes files up to 20 MB.
+ */
+const MB = 1024 * 1024;
+const chunkBytes = db => Math.max(256 * 1024, Math.min(4 * MB, db.maxPacket ? Math.floor((db.maxPacket - 256 * 1024) / 2) : 4 * MB));
+
+/** Inserts a file row (sql ends with RETURNING id, content is the last value) and its pieces when large. */
+async function insertFile(db, tx, kind, sql, values, content) {
+  const piece = chunkBytes(db);
+  if (content.length <= piece) return tx.prepare(sql).get(...values, content);
+  const { id } = await tx.prepare(sql).get(...values, Buffer.alloc(0));
+  for (let seq = 0; seq * piece < content.length; seq++) {
+    await tx.prepare('INSERT INTO file_chunks(kind,file_id,seq,data) VALUES(?,?,?,?)').run(kind, Number(id), seq, content.subarray(seq * piece, (seq + 1) * piece));
+  }
+  return { id };
+}
+
+/** Streams a stored file to the browser: its own content, or its pieces in order. */
+async function sendStoredFile(res, db, kind, file) {
+  res.writeHead(200, { 'Content-Type': file.mime, 'Content-Disposition': `attachment; filename="${file.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}"` });
+  const pieces = Number((await db.prepare('SELECT CAST(count(*) AS INTEGER) AS n FROM file_chunks WHERE kind=? AND file_id=?').get(kind, file.id))?.n ?? 0);
+  if (!pieces) return res.end(Buffer.from(file.content));
+  for (let seq = 0; seq < pieces; seq++) {
+    const { data } = await db.prepare('SELECT data FROM file_chunks WHERE kind=? AND file_id=? AND seq=?').get(kind, file.id, seq);
+    if (!res.write(Buffer.from(data))) await new Promise(resolve => { res.once('drain', resolve); res.once('close', resolve); });
+    if (res.destroyed) return;
+  }
+  res.end();
+}
+
+/** Removes the pieces of every file of one inquiry or order (before deleting the file rows). */
+export async function deleteFileChunks(tx, kind, ownerId) {
+  const [table, column] = kind === 'inquiry' ? ['inquiry_files', 'inquiry_id'] : ['order_files', 'order_id'];
+  await tx.prepare(`DELETE FROM file_chunks WHERE kind=? AND file_id IN (SELECT id FROM ${table} WHERE ${column}=?)`).run(kind, ownerId);
+}
 
 export const safeName = name => {
   const cleaned = name.replace(/[^a-zA-Z0-9._ -]/g, '_').replace(/^[.\s]+/, '').trim();
@@ -66,8 +105,9 @@ export async function uploadOrderFiles(req, json, db, user, path, { lab = false 
   const now = new Date().toISOString();
   for (const file of files) {
     const extension = /\.([a-z0-9]{1,5})$/i.exec(file.name)[1].toLowerCase();
-    await db.prepare('INSERT INTO order_files(order_id,uploaded_by,filename,mime,size,content,created_at) VALUES(?,?,?,?,?,?,?)')
-      .run(orderId, lab ? 'lab' : 'customer', safeName(file.name), TYPES[extension], file.size, Buffer.from(await file.arrayBuffer()), now);
+    const content = Buffer.from(await file.arrayBuffer());
+    await transaction(db, tx => insertFile(db, tx, 'order', 'INSERT INTO order_files(order_id,uploaded_by,filename,mime,size,created_at,content) VALUES(?,?,?,?,?,?,?) RETURNING id',
+      [orderId, lab ? 'lab' : 'customer', safeName(file.name), TYPES[extension], file.size, now], content));
   }
   return json(201, { uploaded: files.length });
 }
@@ -90,12 +130,12 @@ export function inquiryFilesProblem(files) {
   return total > MAX_INQUIRY_BYTES ? 'The attached files add up to more than 20 MB. Remove some files or send smaller ones.' : '';
 }
 
-export async function storeInquiryFiles(tx, inquiryId, files) {
+export async function storeInquiryFiles(db, tx, inquiryId, files) {
   const now = new Date().toISOString();
   for (const file of files) {
     const extension = /\.([a-z0-9]{1,5})$/i.exec(file.name)[1].toLowerCase();
-    await tx.prepare('INSERT INTO inquiry_files(inquiry_id,filename,mime,size,content,created_at) VALUES(?,?,?,?,?,?)')
-      .run(inquiryId, safeName(file.name), TYPES[extension], file.size, Buffer.from(await file.arrayBuffer()), now);
+    await insertFile(db, tx, 'inquiry', 'INSERT INTO inquiry_files(inquiry_id,filename,mime,size,created_at,content) VALUES(?,?,?,?,?,?) RETURNING id',
+      [inquiryId, safeName(file.name), TYPES[extension], file.size, now], Buffer.from(await file.arrayBuffer()));
   }
 }
 
@@ -103,11 +143,10 @@ export async function storeInquiryFiles(tx, inquiryId, files) {
 export async function sendInquiryFile(res, json, db, path, customerId) {
   const match = inquiryFilePath.exec(path);
   if (!match) return false;
-  const file = await db.prepare(`SELECT f.filename,f.mime,f.content FROM inquiry_files f JOIN inquiries i ON i.id=f.inquiry_id
+  const file = await db.prepare(`SELECT f.id,f.filename,f.mime,f.content FROM inquiry_files f JOIN inquiries i ON i.id=f.inquiry_id
     WHERE f.id=? AND f.inquiry_id=? AND (CAST(? AS INTEGER) IS NULL OR i.customer_id=?)`).get(Number(match[2]), match[1], customerId, customerId);
   if (!file) { json(404, { error: 'File not found.' }); return true; }
-  res.writeHead(200, { 'Content-Type': file.mime, 'Content-Disposition': `attachment; filename="${file.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}"` });
-  res.end(Buffer.from(file.content));
+  await sendStoredFile(res, db, 'inquiry', file);
   return true;
 }
 
@@ -115,10 +154,9 @@ export async function sendInquiryFile(res, json, db, path, customerId) {
 export async function sendOrderFile(res, json, db, path, customerId) {
   const match = orderFilePath.exec(path);
   if (!match) return false;
-  const file = await db.prepare(`SELECT f.filename,f.mime,f.content FROM order_files f JOIN orders o ON o.id=f.order_id
+  const file = await db.prepare(`SELECT f.id,f.filename,f.mime,f.content FROM order_files f JOIN orders o ON o.id=f.order_id
     WHERE f.id=? AND f.order_id=? AND (CAST(? AS INTEGER) IS NULL OR o.customer_id=?)`).get(Number(match[2]), match[1], customerId, customerId);
   if (!file) { json(404, { error: 'File not found.' }); return true; }
-  res.writeHead(200, { 'Content-Type': file.mime, 'Content-Disposition': `attachment; filename="${file.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}"` });
-  res.end(Buffer.from(file.content));
+  await sendStoredFile(res, db, 'order', file);
   return true;
 }

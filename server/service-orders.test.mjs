@@ -304,6 +304,14 @@ for (const backend of backends) test('project inquiries are managed apart from o
     const fileUrl = `/api/inquiries/${attachedInquiry.id}/files/${listedFiles[0].id}`;
     assert.equal(await (await fetch(base + '/api/admin' + fileUrl.slice(4), { headers: { Cookie: staffCookie } })).text(), '%PDF-1.4 drawing');
     assert.equal((await fetch(base + fileUrl, { headers: { Cookie: cookie } })).status, 200, 'the client downloads their own file');
+    // A large file is stored in pieces (for MySQL's packet limit) and comes back whole.
+    const large = new Uint8Array(9 * 1024 * 1024).map((_, i) => i % 251);
+    const largeInquiry = (await (await withFiles([new File([large], 'scan.zip')], { requestId: randomUUID() })).json()).inquiry;
+    assert.ok(Number((await db.prepare('SELECT count(*) AS n FROM file_chunks').get()).n) > 1, 'stored in pieces');
+    const largeBack = Buffer.from(await (await fetch(base + `/api/inquiries/${largeInquiry.id}/files/${largeInquiry.files[0].id}`, { headers: { Cookie: cookie } })).arrayBuffer());
+    assert.ok(largeBack.equals(Buffer.from(large)), 'the download matches the upload');
+    assert.equal((await adminPost(`inquiries/${largeInquiry.id}/delete`, {})).status, 200);
+    assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM file_chunks').get()).n), 0, 'deleting removes the pieces');
     assert.equal((await adminPost(`inquiries/${attachedInquiry.id}/delete`, {})).status, 200, 'deleting an inquiry removes its files');
     assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM inquiry_files').get()).n), 0);
 

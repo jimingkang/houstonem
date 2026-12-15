@@ -55,6 +55,7 @@ export const MYSQL_TABLES = [
   ['inquiry_files', `id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, inquiry_id ${KEY} NOT NULL, filename TEXT NOT NULL, mime TEXT NOT NULL,
     size INT NOT NULL, content LONGBLOB NOT NULL, created_at VARCHAR(40) NOT NULL,
     INDEX inquiry_files_inquiry(inquiry_id), FOREIGN KEY(inquiry_id) REFERENCES inquiries(id)`],
+  ['file_chunks', `kind VARCHAR(16) NOT NULL, file_id INT NOT NULL, seq INT NOT NULL, data LONGBLOB NOT NULL, PRIMARY KEY(kind,file_id,seq)`],
   ['feedback', `id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, name TEXT NOT NULL, company VARCHAR(255) NOT NULL DEFAULT '', email TEXT NOT NULL,
     rating INT NOT NULL CHECK(rating BETWEEN 1 AND 5), comments TEXT NOT NULL, created_at VARCHAR(40) NOT NULL,
     allow_public INT NOT NULL DEFAULT 0, published INT NOT NULL DEFAULT 0, INDEX feedback_created(created_at)`],

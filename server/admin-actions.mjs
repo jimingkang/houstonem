@@ -1,5 +1,6 @@
 import { updateOrderStatus } from './orders.mjs';
 import { transaction } from './transactions.mjs';
+import { deleteFileChunks } from './order-files.mjs';
 
 export const reportUploadPath = /^\/api\/admin\/customers\/(\d+)\/reports$/;
 const subscriptionPath = /^\/api\/admin\/customers\/(\d+)\/subscriptions$/;
@@ -100,6 +101,7 @@ export async function mutateAdmin(req, json, db, path) {
           }
         }
         await tx.prepare('UPDATE inquiries SET order_id=NULL WHERE order_id=?').run(deleteOrder[1]);
+        await deleteFileChunks(tx, 'order', deleteOrder[1]);
         for (const table of ['order_files', 'order_items', 'service_order_items']) await tx.prepare(`DELETE FROM ${table} WHERE order_id=?`).run(deleteOrder[1]);
         await tx.prepare('DELETE FROM orders WHERE id=?').run(deleteOrder[1]);
         return 200;
@@ -111,6 +113,7 @@ export async function mutateAdmin(req, json, db, path) {
 
     if (deleteInquiry) {
       const result = await transaction(db, async tx => {
+        await deleteFileChunks(tx, 'inquiry', deleteInquiry[1]);
         await tx.prepare('DELETE FROM inquiry_files WHERE inquiry_id=?').run(deleteInquiry[1]);
         return tx.prepare('DELETE FROM inquiries WHERE id=?').run(deleteInquiry[1]);
       });

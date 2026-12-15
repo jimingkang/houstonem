@@ -27,6 +27,7 @@ export const ORDER_SCHEMA = `CREATE TABLE IF NOT EXISTS products(
     id INTEGER PRIMARY KEY,inquiry_id TEXT NOT NULL REFERENCES inquiries(id),filename TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,
     content BLOB NOT NULL,created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS inquiry_files_inquiry ON inquiry_files(inquiry_id);
+    CREATE TABLE IF NOT EXISTS file_chunks(kind TEXT NOT NULL,file_id INTEGER NOT NULL,seq INTEGER NOT NULL,data BLOB NOT NULL,PRIMARY KEY(kind,file_id,seq));
     CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer_id,created_at);
     CREATE INDEX IF NOT EXISTS order_files_order ON order_files(order_id);`;
 export function initializeOrders(db) { db.exec(ORDER_SCHEMA); }
