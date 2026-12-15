@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CAPABILITY_CATEGORIES } from '../../data/capabilities';
 import { CAPABILITY_DETAILS } from '../../data/capability-details';
+import { CAPABILITY_SOURCES, CATEGORY_OVERVIEWS } from '../../data/capability-sources';
 import { CtaBand } from '../../shared/cta-band';
 
 @Component({
@@ -40,6 +41,7 @@ import { CtaBand } from '../../shared/cta-band';
           <section class="group" [id]="c.slug" [attr.aria-labelledby]="c.slug + '-title'">
             <header>
               <h2 [id]="c.slug + '-title'">{{ c.name }}</h2>
+              @if (overviews[c.slug]) { <a class="overview-link" [routerLink]="['/capabilities', c.slug]">Read the {{ c.name.toLowerCase() }} overview →</a> }
               @if (c.note) { <p class="note">{{ c.note }}</p> }
               <p>{{ c.description }}</p>
             </header>
@@ -86,6 +88,7 @@ import { CtaBand } from '../../shared/cta-band';
     .group{scroll-margin-top:7rem}
     .group header{display:grid;gap:.35rem;margin-bottom:1.1rem;padding-bottom:.8rem;border-bottom:2px solid var(--primary)}
     .group h2{font-size:clamp(1.4rem,3vw,1.9rem)}
+    .overview-link{font-size:.88rem;color:var(--primary);text-decoration:none;width:fit-content}.overview-link:hover{text-decoration:underline}
     .group header p{margin:0;color:var(--muted);max-width:70ch}
     .group header .note{font-style:italic;font-size:.9rem}
     .cards{list-style:none;margin:0;padding:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,16.5rem),1fr))}
@@ -106,7 +109,8 @@ import { CtaBand } from '../../shared/cta-band';
 })
 export class CapabilitiesPage {
   protected readonly categories = CAPABILITY_CATEGORIES;
-  protected readonly details = CAPABILITY_DETAILS;
+  protected readonly details: Record<string, unknown> = { ...CAPABILITY_DETAILS, ...CAPABILITY_SOURCES };
+  protected readonly overviews = CATEGORY_OVERVIEWS;
   protected readonly total = CAPABILITY_CATEGORIES.reduce((n, c) => n + c.items.length, 0);
   protected readonly query = signal('');
   protected readonly filtered = computed(() => {

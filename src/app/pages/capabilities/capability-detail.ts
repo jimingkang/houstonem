@@ -1,7 +1,9 @@
-import { Component, computed, effect, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { ALL_CAPABILITIES, CAPABILITY_VOICE } from '../../data/capabilities';
+import { ALL_CAPABILITIES, CAPABILITY_CATEGORIES, CAPABILITY_VOICE, Capability, CapabilityCategory } from '../../data/capabilities';
+import { CAPABILITY_SOURCES, CATEGORY_OVERVIEWS } from '../../data/capability-sources';
+import { CapabilityRich, RichPage } from './capability-rich';
 import { CUSTOMER_VOICE } from '../../data/customer-voice';
 import { CAPABILITY_DETAILS } from '../../data/capability-details';
 import { SERVICES } from '../../data/site.data';
@@ -12,13 +14,13 @@ import { NotFoundPage } from '../not-found/not-found';
 
 @Component({
   selector: 'app-capability-detail-page',
-  imports: [RouterLink, PageHeader, CtaBand, NotFoundPage, ClientQuote],
+  imports: [RouterLink, PageHeader, CtaBand, NotFoundPage, ClientQuote, CapabilityRich],
   template: `
     @if (capability(); as t) {
       <app-page-header
         [eyebrow]="'Capabilities · ' + t.category.name"
         [title]="t.name"
-        [lead]="t.summary"
+        [lead]="rich()?.lede || t.summary"
       >
         <span class="head-tags">
           <a routerLink="/capabilities" [fragment]="t.category.slug" class="back">← All capabilities</a>
@@ -28,7 +30,15 @@ import { NotFoundPage } from '../not-found/not-found';
 
       <app-client-quote [index]="voiceIndex()" />
 
-      @if (detail(); as d) {
+      @if (source()) {
+        @if (rich(); as r) {
+          <app-capability-rich [page]="r" [base]="'/capabilities/' + t.slug" />
+        } @else if (loadFailed()) {
+          <section class="container summary-only"><p>This page could not be loaded. Please refresh, or contact the lab.</p></section>
+        } @else {
+          <section class="container summary-only" aria-busy="true"><p class="loading">Loading…</p></section>
+        }
+      } @else if (detail(); as d) {
         <div class="container doc">
           <nav class="on-page" aria-label="On this page">
             <p class="mono">ON THIS PAGE</p>
@@ -209,6 +219,7 @@ import { NotFoundPage } from '../not-found/not-found';
     .case table{font-size:.85rem}
     .draft{display:block;margin:0;padding:.45rem .65rem;font-size:.82rem;color:#7a4b00;background:#fff4d6;border:1px dashed #d9a400;border-radius:4px}
     .summary-only{display:grid;gap:1rem;max-width:52rem;padding-block:2.5rem 2rem}
+    .loading{color:var(--muted);min-height:40vh}
     .related{background:var(--surface);border-block:1px solid var(--line);padding-block:2.5rem;margin-top:2rem}
     .related ul{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr))}
     .related a{display:flex;flex-direction:column;gap:.2rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--background);text-decoration:none;color:var(--ink);font-size:.92rem}
@@ -220,7 +231,20 @@ import { NotFoundPage } from '../not-found/not-found';
 export class CapabilityDetailPage {
   readonly slug = input.required<string>();
 
-  protected readonly capability = computed(() => ALL_CAPABILITIES.find((c) => c.slug === this.slug()));
+  protected readonly capability = computed<(Capability & { category: CapabilityCategory }) | undefined>(() => {
+    const slug = this.slug();
+    const item = ALL_CAPABILITIES.find((c) => c.slug === slug);
+    if (item) return item;
+    // A category slug shows that category's overview page.
+    const category = CAPABILITY_CATEGORIES.find((c) => c.slug === slug);
+    const overview = CATEGORY_OVERVIEWS[slug];
+    if (!category || !overview) return undefined;
+    return { slug, short: 'Overview', name: category.name, summary: overview.summary, category };
+  });
+  /** The imported HEM capabilities page shown for this slug, if any. */
+  protected readonly source = computed(() => CAPABILITY_SOURCES[this.slug()]?.source ?? CATEGORY_OVERVIEWS[this.slug()]?.source);
+  protected readonly rich = signal<RichPage | null>(null);
+  protected readonly loadFailed = signal(false);
   protected readonly detail = computed(() => CAPABILITY_DETAILS[this.slug()]);
   protected readonly service = computed(() => {
     const slug = this.capability()?.service;
@@ -233,10 +257,32 @@ export class CapabilityDetailPage {
   });
   protected readonly related = computed(() => {
     const t = this.capability();
-    return t ? t.category.items.filter((i) => i.slug !== t.slug) : [];
+    if (!t) return [];
+    const items: { slug: string; short: string; name: string }[] = t.category.items.filter((i) => i.slug !== t.slug);
+    if (CATEGORY_OVERVIEWS[t.category.slug] && t.slug !== t.category.slug) {
+      items.unshift({ slug: t.category.slug, short: 'Overview', name: t.category.name + ' overview' });
+    }
+    return items;
   });
 
   constructor() {
+    effect((onCleanup) => {
+      const src = this.source();
+      this.rich.set(null);
+      this.loadFailed.set(false);
+      if (!src) return;
+      let live = true;
+      onCleanup(() => (live = false));
+      fetch(`/capabilities/${src}.json`)
+        .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+        .then((page: RichPage) => {
+          if (!live) return;
+          this.rich.set(page);
+          const id = location.hash.slice(1);
+          if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 60);
+        })
+        .catch(() => live && this.loadFailed.set(true));
+    });
     const title = inject(Title);
     effect(() => {
       const t = this.capability();
