@@ -1,3 +1,4 @@
+import { CAPABILITY_SOURCES } from './capability-sources';
 /**
  * The Capabilities catalog: every technique HEM offers, grouped by category.
  *
@@ -145,7 +146,7 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
   },
   {
     slug: 'elemental-analysis',
-    name: 'Elemental analysis',
+    name: 'Elemental and inorganic analysis',
     description: 'Bulk composition, from major alloying elements to trace impurities, in solids, liquids and gases.',
     items: [
       { slug: 'icp-oes', short: 'ICP-OES', name: 'Inductively coupled plasma optical emission spectrometry (ICP-OES)',
@@ -162,6 +163,8 @@ export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
         summary: 'Fast, accurate bulk chemistry of metals and alloys for grade verification and positive material identification.' },
       { slug: 'libs', short: 'LIBS', name: 'Laser-induced breakdown spectroscopy (LIBS)',
         summary: 'Rapid elemental analysis with a focused laser pulse, including light elements, with little or no preparation.' },
+      { slug: 'deposits', short: 'Deposits', name: 'Deposits, scale and water chemistry',
+        summary: 'Identification of scale, deposits and corrosion products, and the water chemistry behind them.' },
       { slug: 'aas', short: 'AAS', name: 'Flame AAS and graphite furnace AAS',
         summary: 'Element-by-element quantification by atomic absorption, from percent levels (flame) down to trace levels (graphite furnace).' },
     ],
@@ -256,6 +259,16 @@ export const CAPABILITY_VOICE: Record<string, number> = {
   'quality-investigations': 8, 'drilling-cutters': 7, 'coating-analysis': 3, 'forensic-litigation': 5,
   'sputter-coating': 10, 'phase-analysis': 6, 'microbiological-mic': 4,
 };
+
+// Names and summaries come from the HEM capabilities pages where a page exists.
+for (const category of CAPABILITY_CATEGORIES) {
+  for (const item of category.items) {
+    const src = CAPABILITY_SOURCES[item.slug];
+    if (!src) continue;
+    if (src.name) item.name = src.name;
+    if (src.summary) item.summary = src.summary;
+  }
+}
 
 export const ALL_CAPABILITIES: (Capability & { category: CapabilityCategory })[] = CAPABILITY_CATEGORIES.flatMap((category) =>
   category.items.map((item) => ({ ...item, category })),
