@@ -1,11 +1,12 @@
 import { Routes } from '@angular/router';
+import { capabilityLink } from './data/service-links';
 
 const suffix = ' | Houston Electron Microscopy';
 
 export const routes: Routes = [
   { path: 'admin/db', title: 'Accounts & database' + suffix, loadComponent: () => import('./pages/admin/database').then(m => m.DatabasePage) },
   { path: 'admin', title: 'Administration' + suffix, loadComponent: () => import('./pages/admin/admin').then(m => m.AdminPage) },
-  { path: 'shop', redirectTo: 'services', pathMatch: 'full' },
+  { path: 'shop', redirectTo: 'capabilities', pathMatch: 'full' },
   { path: 'portal', title: 'Client Portal' + suffix, loadComponent: () => import('./pages/portal/portal').then(m => m.PortalPage) },
   {
     path: '',
@@ -27,16 +28,10 @@ export const routes: Routes = [
     title: 'Micro FT-IR Analysis' + suffix,
     loadComponent: () => import('./pages/micro-ftir/micro-ftir').then((m) => m.MicroFtirPage),
   },
-  {
-    path: 'services',
-    title: 'Services' + suffix,
-    loadComponent: () => import('./pages/services/services').then((m) => m.ServicesPage),
-  },
+  // The Services catalog is replaced by Capabilities: old links land on the matching capability.
+  { path: 'services', redirectTo: 'capabilities', pathMatch: 'full' },
   { path: 'services/:slug/order', title: 'Order laboratory service' + suffix, loadComponent: () => import('./pages/service-order/service-order').then(m => m.ServiceOrderPage) },
-  {
-    path: 'services/:slug',
-    loadComponent: () => import('./pages/service-detail/service-detail').then((m) => m.ServiceDetailPage),
-  },
+  { path: 'services/:slug', redirectTo: ({ params }) => capabilityLink(params['slug']) },
   {
     path: 'capabilities',
     title: 'Capabilities' + suffix,

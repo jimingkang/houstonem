@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CONTACT, NAV, SERVICES } from '../data/site.data';
+import { CONTACT, NAV } from '../data/site.data';
 import { BrandMark } from '../shared/brand-mark';
 import { CAPABILITY_CATEGORIES } from '../data/capabilities';
 
@@ -37,7 +37,6 @@ import { CAPABILITY_CATEGORIES } from '../data/capabilities';
           <h2 class="sub">For clients</h2>
           <ul>
             <li><a routerLink="/project-submission">How to send your project</a></li>
-            <li><a routerLink="/services">Service catalog</a></li>
             <li><a routerLink="/portal">Client portal</a></li>
           </ul>
         </nav>
@@ -51,14 +50,6 @@ import { CAPABILITY_CATEGORIES } from '../data/capabilities';
           </ul>
         </nav>
 
-        <nav aria-label="Services" class="services">
-          <h2>Services</h2>
-          <ul>
-            @for (s of services; track s.slug) {
-              <li><a [routerLink]="['/services', s.slug]">{{ s.title }}</a></li>
-            }
-          </ul>
-        </nav>
       </div>
 
       <div class="container legal">
@@ -99,7 +90,7 @@ import { CAPABILITY_CATEGORIES } from '../data/capabilities';
     }
     @media (min-width: 1100px) {
       .grid {
-        grid-template-columns: 1.1fr 0.55fr 0.9fr 1.4fr;
+        grid-template-columns: 1.2fr 0.7fr 1.4fr;
       }
     }
     h2 .h-link { color: inherit; }
@@ -162,11 +153,6 @@ import { CAPABILITY_CATEGORIES } from '../data/capabilities';
       padding: 0;
       list-style: none;
     }
-    .services ul {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.5rem 1.5rem;
-    }
     .legal {
       display: flex;
       flex-wrap: wrap;
@@ -187,7 +173,6 @@ import { CAPABILITY_CATEGORIES } from '../data/capabilities';
 export class SiteFooter {
   protected readonly contact = CONTACT;
   protected readonly nav = NAV;
-  protected readonly services = SERVICES;
   protected readonly capabilities = CAPABILITY_CATEGORIES;
   protected readonly year = new Date().getFullYear();
 }

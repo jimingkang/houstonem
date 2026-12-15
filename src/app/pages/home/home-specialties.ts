@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SERVICES } from '../../data/site.data';
+import { capabilityLink } from '../../data/service-links';
 import { SemFrame } from '../../shared/sem-frame';
 
 const FEATURED = ['failure-analysis', 'corrosion', 'coatings'];
@@ -27,7 +28,7 @@ const FEATURED = ['failure-analysis', 'corrosion', 'coatings'];
               <div class="body">
                 <h3>{{ s.title }}</h3>
                 <p>{{ s.summary }}</p>
-                <a [routerLink]="['/services', s.slug]" class="text-link"
+                <a [routerLink]="capabilityLink(s.slug)" class="text-link"
                   >More information <span aria-hidden="true">→</span><span class="sr-only"> about {{ s.title }}</span></a
                 >
               </div>
@@ -81,5 +82,6 @@ const FEATURED = ['failure-analysis', 'corrosion', 'coatings'];
   `,
 })
 export class HomeSpecialties {
+  protected readonly capabilityLink = capabilityLink;
   protected readonly featured = SERVICES.filter((s) => FEATURED.includes(s.slug));
 }

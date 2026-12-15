@@ -300,20 +300,20 @@ export const SERVICES: Service[] = [
 ];
 
 export const MATERIALS: Tile[] = [
-  { label: 'Metals & Exotic Materials', image: IMAGES.metals, link: '/services/metallography' },
+  { label: 'Metals & Exotic Materials', image: IMAGES.metals, link: '/capabilities/metallography' },
   { label: 'Polymers & Plastics', image: IMAGES.polymers, link: '/micro-ftir' },
-  { label: 'Liquids & Oils', image: IMAGES.liquids, link: '/services/contamination' },
-  { label: 'Powders', image: IMAGES.powders, link: '/services/particle-analysis' },
-  { label: 'Coatings', image: IMAGES.coatings, link: '/services/coatings' },
-  { label: 'Geological Cores', image: IMAGES.core, link: '/services/core-samples' },
+  { label: 'Liquids & Oils', image: IMAGES.liquids, link: '/capabilities/contaminant-analysis' },
+  { label: 'Powders', image: IMAGES.powders, link: '/capabilities/sem-image-psd' },
+  { label: 'Coatings', image: IMAGES.coatings, link: '/capabilities/coating-analysis' },
+  { label: 'Geological Cores', image: IMAGES.core, link: '/capabilities/geological-core-analysis' },
 ];
 
 export const ANALYSES: Tile[] = [
-  { label: 'Failure Analysis', image: IMAGES.failure, link: '/services/failure-analysis' },
-  { label: 'Corrosion Analysis', image: IMAGES.corrosion, link: '/services/corrosion' },
-  { label: 'Particle Analysis', image: IMAGES.particle, link: '/services/particle-analysis' },
-  { label: 'EDS Composition', image: IMAGES.hero, link: '/services/eds' },
-  { label: 'Morphology', image: IMAGES.core, link: '/services/microstructural-analysis' },
+  { label: 'Failure Analysis', image: IMAGES.failure, link: '/capabilities/metallurgical-failure-analysis' },
+  { label: 'Corrosion Analysis', image: IMAGES.corrosion, link: '/capabilities/corrosion-analysis' },
+  { label: 'Particle Analysis', image: IMAGES.particle, link: '/capabilities/sem-image-psd' },
+  { label: 'EDS Composition', image: IMAGES.hero, link: '/capabilities/eds' },
+  { label: 'Morphology', image: IMAGES.core, link: '/capabilities/phase-analysis' },
   { label: 'Micro FT-IR', image: IMAGES.ftir, link: '/micro-ftir' },
 ];
 
@@ -429,7 +429,6 @@ export const NAV = [
   { label: 'About', link: '/about' },
   { label: 'SEM/EDX', link: '/sem-edx' },
   { label: 'Micro FT-IR', link: '/micro-ftir' },
-  { label: 'Services', link: '/services' },
   { label: 'Capabilities', link: '/capabilities' },
   { label: 'Outreach', link: '/outreach' },
   { label: 'Industries', link: '/industries' },

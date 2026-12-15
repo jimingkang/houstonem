@@ -1,3 +1,4 @@
+import { capabilityLink } from '../../data/service-links';
 import { Component, signal, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -54,7 +55,7 @@ interface PortalData {
                 @if(service(item.sku); as svc){
                   <section><h3>{{ svc.title }}</h3><p>{{ svc.summary }}</p>
                     @if(pricing(item.sku); as price){<dl><div><dt>What to send</dt><dd>{{ price.sample }}</dd></div><div><dt>What you receive</dt><dd>{{ price.deliverable }}</dd></div></dl>}
-                    <a class="text-link" [routerLink]="['/services', svc.slug]">View service page ↗</a></section>
+                    <a class="text-link" [routerLink]="capabilityLink(svc.slug)">View capability ↗</a></section>
                 }
               }
               @if(order.notes){<section><h3>Your request</h3><p class="notes">{{ order.notes }}</p></section>}
@@ -86,6 +87,7 @@ interface PortalData {
   `,
 })
 export class PortalPage implements OnInit {
+  protected readonly capabilityLink = capabilityLink;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly returnService = SERVICES.find(service => service.slug === this.route.snapshot.queryParamMap.get('orderService'))?.slug;

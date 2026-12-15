@@ -12,7 +12,7 @@ import { RouterLink } from '@angular/router';
         <p class="lead">The page you are looking for has moved or never existed.</p>
         <div class="actions">
           <a routerLink="/" class="btn btn-primary">Back to home</a>
-          <a routerLink="/services" class="btn btn-outline">View services</a>
+          <a routerLink="/capabilities" class="btn btn-outline">View capabilities</a>
         </div>
       </div>
     </section>
