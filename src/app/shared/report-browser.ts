@@ -10,8 +10,8 @@ const MB = 1024 * 1024;
 /** Files and bytes sent in one request; larger uploads go in several batches. */
 const BATCH_FILES = 5;
 const BATCH_BYTES = 30 * 1024 * 1024;
-/** Programs and web pages are not accepted; every other file type is (the server checks the same list). */
-const BLOCKED = new Set(['exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'js', 'mjs', 'jar', 'sh', 'app', 'dmg', 'pkg', 'html', 'htm', 'xhtml', 'svg', 'php', 'lnk']);
+/** Programs are not accepted; every other file type is (the server checks the same list). */
+const BLOCKED = new Set(['exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'js', 'mjs', 'jar', 'sh', 'app', 'dmg', 'pkg', 'php', 'lnk']);
 type Upload = { file: File; path: string };
 
 /**

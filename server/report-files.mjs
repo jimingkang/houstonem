@@ -87,8 +87,9 @@ const uploadTotals = new Map();
 const MAX_FILES_PER_UPLOAD = 20;
 export const REPORT_EXTENSIONS = Object.keys(TYPES);
 // Lab data comes in many formats (.tif, .dm3, .spx, .emsa…): any file type is accepted except
-// programs and pages a browser could run. Unknown types download as application/octet-stream.
-export const BLOCKED_EXTENSIONS = new Set(['exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'js', 'mjs', 'jar', 'sh', 'app', 'dmg', 'pkg', 'html', 'htm', 'xhtml', 'svg', 'php', 'lnk']);
+// programs. Web pages (.html, .svg) are accepted too: like every unknown type they are sent as
+// application/octet-stream attachments, so they download and never open on this site.
+export const BLOCKED_EXTENSIONS = new Set(['exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'js', 'mjs', 'jar', 'sh', 'app', 'dmg', 'pkg', 'php', 'lnk']);
 const mimeOf = extension => TYPES[extension] || 'application/octet-stream';
 
 /** Folder and file names: any language, without path separators or control characters. */

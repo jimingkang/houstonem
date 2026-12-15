@@ -67,6 +67,11 @@ for (const backend of backends) test('the lab files reports in folders per clien
     assert.equal(made.uploaded[2].folder_id, batch.id);
     assert.deepEqual(made.uploaded.map(f => f.filename), ['a.pdf', 'b.csv', 'c.png', 'spectrum.spx', 'README']);
     assert.equal(made.uploaded[3].folder_id, made.uploaded[0].folder_id, 'same level as the Data subfolder');
+    const page = await (await upload(client, admin, sem.id, [['index.html', '<script>alert(1)</script>']])).json();
+    const pageDownload = await get(`/api/reports/${page.uploaded[0].id}/download`, buyer);
+    assert.equal(pageDownload.headers.get('content-type'), 'application/octet-stream', 'web pages download, never render');
+    assert.match(pageDownload.headers.get('content-disposition'), /^attachment;/);
+    assert.equal((await post(`/api/admin/reports/${page.uploaded[0].id}/delete`, admin, {})).status, 200);
     const spx = await get(`/api/admin/reports/${made.uploaded[3].id}/download`, admin);
     assert.equal(await spx.text(), 'spx');
     assert.equal((await upload(client, admin, sem.id, [['x.pdf', '%PDF-']], ['../up'])).status, 400);
