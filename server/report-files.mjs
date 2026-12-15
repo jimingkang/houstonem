@@ -26,11 +26,11 @@ export const MAX_UPLOAD_TOTAL = 500 * MB;
 /** Files are sent in requests of up to this size; a larger single file goes alone. */
 const REQUEST_BATCH = 64 * MB;
 /**
- * The largest single file: REPORT_MAX_FILE_MB (default 100 MB). Files are stored in the database,
+ * The largest single file: REPORT_MAX_FILE_MB (default 20 MB). Files are stored in the database,
  * so on MySQL it is also limited by max_allowed_packet (the driver sends a file as hex, twice its size).
  */
 export function reportLimits() {
-  const fileBytes = (Number(process.env.REPORT_MAX_FILE_MB) > 0 ? Number(process.env.REPORT_MAX_FILE_MB) : 100) * MB;
+  const fileBytes = (Number(process.env.REPORT_MAX_FILE_MB) > 0 ? Number(process.env.REPORT_MAX_FILE_MB) : 20) * MB;
   return { fileBytes, uploadBytes: MAX_UPLOAD_TOTAL };
 }
 
@@ -291,43 +291,49 @@ async function upload(req, json, db, customerId) {
   const segments = [];
   for (const path of paths) {
     const parts = path.split('/').filter(part => part.trim() && part !== '.');
-    if (parts.length > 10 || parts.includes('..')) return json(400, { error: 'Folders can be nested up to 10 levels.' });
+    if (parts.length > 20 || parts.includes('..')) return json(400, { error: 'Folders can be nested up to 20 levels.' });
     segments.push(parts.map(part => cleanName(part, 'a folder name')));
   }
-  const contents = [];
+  // Each file succeeds or fails on its own: a bad file is reported by name and the rest are saved.
+  const today = new Date().toISOString().slice(0, 10);
+  const uploaded = [], failed = [];
+  let folders = 0;
   for (const [index, file] of files.entries()) {
     // Browsers may send a folder upload's file name with its path ("Project/Images/a.png"); keep the last part.
     const baseName = file.name.split(/[\\/]/).pop() || file.name;
-    const extension = extensionOf(baseName);
-    if (BLOCKED_EXTENSIONS.has(extension)) return json(400, { error: `${baseName}: this file type is not accepted.` });
-    if (file.size < 1) return json(400, { error: `${baseName} is empty.` });
-    if (file.size > fileBytes) return json(413, { error: `${baseName} is larger than ${sizeLabel(fileBytes)}, the largest file this site accepts.` });
-    const content = Buffer.from(await file.arrayBuffer());
-    if (extension === 'pdf' && content.subarray(0, 5).toString() !== '%PDF-') return json(400, { error: `${baseName} is not a PDF file.` });
-    // Long names are shortened, keeping the extension.
-    const stem = (extension ? baseName.slice(0, baseName.length - extension.length - 1) : baseName).slice(0, 140);
-    contents.push({ name: cleanName(extension ? `${stem}.${extension}` : stem, 'a file name'), extension, content, parts: segments[index] ?? [] });
-  }
-  const today = new Date().toISOString().slice(0, 10);
-  const uploaded = [];
-  let folders = 0;
-  for (const { name, extension, content, parts } of contents) {
-    let target = folder;
-    for (const part of parts) {
-      const parentId = target?.id ?? null;
-      const found = await db.prepare(`SELECT id,name FROM report_folders WHERE customer_id=? AND ${sameParent(parentId)} AND lower(name)=lower(?) ORDER BY id`).get(...args(customerId, parentId), part);
-      if (found) target = { id: Number(found.id), name: found.name };
-      else {
-        const { id } = await db.prepare('INSERT INTO report_folders(customer_id,parent_id,name,created_at) VALUES(?,?,?,?) RETURNING id').get(customerId, parentId, part, new Date().toISOString());
-        target = { id: Number(id), name: part };
-        folders++;
+    const fail = error => failed.push({ index, name: baseName, error });
+    try {
+      const extension = extensionOf(baseName);
+      if (BLOCKED_EXTENSIONS.has(extension)) { fail('This file type is not accepted.'); continue; }
+      if (file.size < 1) { fail('The file is empty.'); continue; }
+      if (file.size > fileBytes) { fail(`Larger than ${sizeLabel(fileBytes)}, the largest file this site accepts.`); continue; }
+      const content = Buffer.from(await file.arrayBuffer());
+      // PDF readers accept the %PDF header anywhere in the first kilobyte.
+      if (extension === 'pdf' && !content.subarray(0, 1024).includes('%PDF')) { fail('This is not a PDF file.'); continue; }
+      // Long names are shortened, keeping the extension.
+      const stem = (extension ? baseName.slice(0, baseName.length - extension.length - 1) : baseName).slice(0, 140);
+      const name = cleanName(extension ? `${stem}.${extension}` : stem, 'a file name');
+      let target = folder;
+      for (const part of segments[index] ?? []) {
+        const parentId = target?.id ?? null;
+        const found = await db.prepare(`SELECT id,name FROM report_folders WHERE customer_id=? AND ${sameParent(parentId)} AND lower(name)=lower(?) ORDER BY id`).get(...args(customerId, parentId), part);
+        if (found) target = { id: Number(found.id), name: found.name };
+        else {
+          const { id } = await db.prepare('INSERT INTO report_folders(customer_id,parent_id,name,created_at) VALUES(?,?,?,?) RETURNING id').get(customerId, parentId, part, new Date().toISOString());
+          target = { id: Number(id), name: part };
+          folders++;
+        }
       }
+      const filename = await freeFileName(db, customerId, target?.id ?? null, name);
+      const id = await storeReport(db, [customerId, stemOf(filename), target?.name ?? '', '', 'Ready', today, filename, mimeOf(extension), target?.id ?? null], content);
+      uploaded.push({ index, id: Number(id), filename, folder_id: target?.id ?? null });
+    } catch (error) {
+      if (error instanceof InputError) { fail(error.message); continue; }
+      console.error('Report upload failed:', baseName, error);
+      fail(`The database did not save this file (${error.code || error.message || 'error'}).`);
     }
-    const filename = await freeFileName(db, customerId, target?.id ?? null, name);
-    const id = await storeReport(db, [customerId, stemOf(filename), target?.name ?? '', '', 'Ready', today, filename, mimeOf(extension), target?.id ?? null], content);
-    uploaded.push({ id: Number(id), filename, folder_id: target?.id ?? null });
   }
-  return json(201, { uploaded, folders });
+  return json(uploaded.length ? 201 : 400, { uploaded, failed, folders, ...(uploaded.length ? {} : { error: failed.length === 1 ? `${failed[0].name}: ${failed[0].error}` : 'None of the files were saved.' }) });
 }
 
 /** GET /api/reports/folders/:id/zip (the client) and /api/admin/customers/:customer/folders/:id/zip; "root" is every file. */

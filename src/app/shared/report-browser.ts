@@ -8,8 +8,8 @@ type Editing = { kind: 'folder' | 'file'; id: number; action: 'rename' | 'move' 
 
 const MB = 1024 * 1024;
 /** Files and bytes sent in one request; larger uploads go in several batches. */
-const BATCH_FILES = 10;
-const BATCH_BYTES = 60 * 1024 * 1024;
+const BATCH_FILES = 5;
+const BATCH_BYTES = 30 * 1024 * 1024;
 /** Programs and web pages are not accepted; every other file type is (the server checks the same list). */
 const BLOCKED = new Set(['exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'js', 'mjs', 'jar', 'sh', 'app', 'dmg', 'pkg', 'html', 'htm', 'xhtml', 'svg', 'php', 'lnk']);
 type Upload = { file: File; path: string };
@@ -56,7 +56,8 @@ type Upload = { file: File; path: string };
         }
       }
       @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
-      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+      @if (error()) { <div class="error" role="alert">{{ error() }}
+        @if (failures().length) { <ul class="failures">@for (failure of failures(); track $index) { <li><strong>{{ failure.name }}</strong> · {{ failure.error }}</li> }</ul> }</div> }
       @if (loading()) { <p class="empty" role="status">Loading files…</p> }
       @else {
         <div class="table-scroll"><table>
@@ -124,7 +125,7 @@ type Upload = { file: File; path: string };
     .icon.folder{width:1.6rem;height:1.25rem;background:#e9b949;border-radius:2px 4px 4px 4px;position:relative}.icon.folder::before{content:'';position:absolute;left:0;top:-.25rem;width:.7rem;height:.3rem;background:#e9b949;border-radius:2px 2px 0 0}
     .up .name{color:var(--primary);font-size:.82rem}
     .row-actions{white-space:nowrap;text-align:right}.row-actions button{border:0;background:none;color:var(--primary);font:600 .75rem var(--font-sans, inherit);cursor:pointer;padding:.2rem .35rem}.row-actions .danger{color:#b3261e}.row-actions a{color:var(--primary);font:600 .75rem var(--font-sans, inherit);padding:.2rem .35rem;text-decoration:none}.tools{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;flex:1;justify-content:flex-end}.zip{font-size:.82rem;font-weight:600;color:var(--primary);white-space:nowrap}
-    .editor td{background:#fafcfb}.empty{color:var(--muted);padding:1.2rem .75rem}.notice{color:var(--primary);margin:0}.error{color:#8a3326;background:#fff0ed;padding:.6rem;margin:0}
+    .editor td{background:#fafcfb}.empty{color:var(--muted);padding:1.2rem .75rem}.notice{color:var(--primary);margin:0}.failures{margin:.4rem 0 0;padding-left:1.1rem;max-height:12rem;overflow:auto;font-size:.8rem}.error{color:#8a3326;background:#fff0ed;padding:.6rem;margin:0}
     .text-link{border:0;background:none;font:inherit;cursor:pointer;padding:0;text-decoration:underline;color:var(--primary)}.btn-danger{background:#b3261e;color:#fff;border:1px solid #b3261e}
     @media(max-width:650px){.row-actions{white-space:normal}.find{max-width:none}}
   `,
@@ -134,7 +135,7 @@ export class ReportBrowser {
   readonly customerId = input<number | null>(null);
   protected readonly admin = computed(() => this.mode() === 'admin');
   /** Limits the server reports: largest file and largest upload (one selection or drop). */
-  protected readonly maxFileMb = signal(100);
+  protected readonly maxFileMb = signal(20);
   protected readonly maxUploadMb = signal(500);
 
   protected readonly allFolders = signal<ReportFolder[]>([]);
@@ -148,6 +149,8 @@ export class ReportBrowser {
   protected readonly creating = signal(false);
   protected readonly dragging = signal(false);
   protected readonly uploadMenu = signal(false);
+  /** Files of the last upload that did not arrive, each with the reason. */
+  protected readonly failures = signal<{ name: string; error: string }[]>([]);
   protected readonly editing = signal<Editing>(null);
   protected folderName = '';
   protected newName = '';
@@ -256,6 +259,7 @@ export class ReportBrowser {
     if (this.busy()) return false;
     this.busy.set(true);
     this.error.set('');
+    this.failures.set([]);
     this.notice.set('');
     try {
       const upload = body instanceof FormData;
@@ -285,16 +289,20 @@ export class ReportBrowser {
   protected async upload(items: Upload[]) {
     if (!items.length || !this.admin() || this.busy()) return;
     // Hidden system files (.DS_Store, Thumbs.db) and unsupported or oversized files are skipped and listed.
-    const skipped: string[] = [];
-    const accepted = items.filter(({ file }) => {
+    const skipped: { name: string; error: string }[] = [];
+    const accepted = items.filter(({ file, path }) => {
       const ext = /\.([a-z0-9]{1,5})$/i.exec(file.name)?.[1].toLowerCase() ?? '';
       if (file.name.startsWith('.') || /^thumbs\.db$|^desktop\.ini$/i.test(file.name)) return false;
-      if (BLOCKED.has(ext) || file.size < 1 || file.size > this.maxFileMb() * MB) { skipped.push(file.name); return false; }
+      const name = (item: File) => path ? `${path}/${item.name}` : item.webkitRelativePath || item.name;
+      if (BLOCKED.has(ext)) { skipped.push({ name: name(file), error: 'Skipped: this file type is not accepted.' }); return false; }
+      if (file.size < 1) { skipped.push({ name: name(file), error: 'Skipped: the file is empty.' }); return false; }
+      if (file.size > this.maxFileMb() * MB) { skipped.push({ name: name(file), error: `Skipped: ${(file.size / MB).toFixed(1)} MB, over the ${this.maxFileMb()} MB limit per file.` }); return false; }
       return true;
     });
     this.error.set('');
     this.notice.set('');
-    if (!accepted.length) { this.error.set(skipped.length ? `No files uploaded. Not accepted (type, empty or over ${this.maxFileMb()} MB): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}` : 'No files to upload.'); return; }
+    this.failures.set([]);
+    if (!accepted.length) { this.error.set(skipped.length ? 'No files uploaded:' : 'No files to upload.'); this.failures.set(skipped); return; }
     const total = accepted.reduce((sum, { file }) => sum + file.size, 0);
     if (total > this.maxUploadMb() * MB) { this.error.set(`This upload is ${(total / MB).toFixed(0)} MB. One upload can total at most ${this.maxUploadMb()} MB: choose fewer files or a smaller folder and upload the rest separately.`); return; }
     const uploadId = crypto.randomUUID?.() ?? String(Date.now()) + Math.random();
@@ -307,27 +315,52 @@ export class ReportBrowser {
     batches.push(batch);
     const where = this.currentName();
     const withFolders = accepted.some(item => item.path);
+    const failures: { name: string; error: string }[] = [...skipped];
+    const send = async (group: Upload[]) => {
+      const body = new FormData();
+      if (this.current() !== null) body.set('folder_id', String(this.current()));
+      body.set('upload_id', uploadId);
+      body.set('upload_total', String(total));
+      for (const { file } of group) body.append('files', file, file.name);
+      if (withFolders) for (const { path } of group) body.append('paths', path);
+      const response = await fetch(`/api/admin/customers/${this.customerId()}/files`, { method: 'POST', body });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 405) throw new Error('The server does not support this action yet. Restart the Node server so it runs the latest code, then try again.');
+      if (response.status === 401 || response.status === 403) throw new Error('Your session expired. Sign in again, then upload the rest.');
+      return { ok: response.ok || Array.isArray(result.failed), result };
+    };
     this.busy.set(true);
-    let done = 0;
+    this.failures.set([]);
+    let done = 0, sent = 0;
     try {
       for (const group of batches) {
-        this.notice.set(`Uploading ${done + 1}–${done + group.length} of ${accepted.length} files…`);
-        const body = new FormData();
-        if (this.current() !== null) body.set('folder_id', String(this.current()));
-        body.set('upload_id', uploadId);
-        body.set('upload_total', String(total));
-        for (const { file } of group) body.append('files', file, file.name);
-        if (withFolders) for (const { path } of group) body.append('paths', path);
-        const response = await fetch(`/api/admin/customers/${this.customerId()}/files`, { method: 'POST', body });
-        const result = await response.json().catch(() => ({}));
-        if (response.status === 405) throw new Error('The server does not support this action yet. Restart the Node server so it runs the latest code, then try again.');
-        if (!response.ok) throw new Error(`${result.error || 'Unable to upload the files.'}${done ? ` ${done} of ${accepted.length} files were uploaded before this.` : ''}`);
-        done += group.length;
+        this.notice.set(`Uploading ${sent + 1}–${sent + group.length} of ${accepted.length} files…`);
+        let reply: { ok: boolean; result: any } | null = null;
+        try { reply = await send(group); } catch (error) { if (error instanceof Error && /session|server does not support/.test(error.message)) throw error; }
+        if (reply?.ok) {
+          done += reply.result.uploaded?.length ?? 0;
+          for (const failure of reply.result.failed ?? []) failures.push({ name: group[failure.index]?.path ? `${group[failure.index].path}/${failure.name}` : failure.name, error: failure.error });
+        } else {
+          // The request itself failed (connection, timeout, server error): send its files one by one so the rest still arrive.
+          for (const item of group) {
+            const single = await send([item]).catch(() => null);
+            if (single?.ok && single.result.uploaded?.length) done++;
+            else failures.push({ name: item.path ? `${item.path}/${item.file.name}` : item.file.name, error: single?.result?.failed?.[0]?.error || single?.result?.error || 'The upload did not reach the server.' });
+          }
+        }
+        sent += group.length;
       }
-      this.notice.set(`${done} file${done === 1 ? '' : 's'} uploaded to ${where}${withFolders ? ', with their folders' : ''}. The client can download ${done === 1 ? 'it' : 'them'} in the Client Portal.`
-        + (skipped.length ? ` Skipped ${skipped.length} (type not accepted, empty or over ${this.maxFileMb()} MB): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}` : ''));
-    } catch (error) { this.notice.set(''); this.error.set(error instanceof Error ? error.message : 'Unable to upload the files.'); }
-    finally { this.busy.set(false); await this.load(); }
+      this.notice.set(`${done} of ${accepted.length + skipped.length} file${accepted.length + skipped.length === 1 ? '' : 's'} uploaded to ${where}${withFolders ? ', with their folders' : ''}.${done ? ` The client can download ${done === 1 ? 'it' : 'them'} in the Client Portal.` : ''}`);
+      if (failures.length) this.error.set(`${failures.length} file${failures.length === 1 ? ' was' : 's were'} not uploaded:`);
+      this.failures.set(failures);
+    } catch (error) { this.notice.set(done ? `${done} files uploaded before the upload stopped.` : ''); this.error.set(error instanceof Error ? error.message : 'Unable to upload the files.'); this.failures.set(failures); }
+    finally {
+      this.busy.set(false);
+      // Reloading the list keeps the upload's message and the list of files that did not arrive.
+      const message = this.error();
+      await this.load();
+      if (message) this.error.set(message);
+    }
   }
 
   protected dragOver(event: DragEvent) {

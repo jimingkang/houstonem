@@ -152,7 +152,7 @@ export async function openMysql(connectionString) {
   const options = mysqlOptions(connectionString);
   const mysql = await import('mysql2/promise');
   const pool = mysql.createPool({
-    ...options, connectionLimit: 5, connectTimeout: 12000, idleTimeout: 15000, charset: 'utf8mb4',
+    ...options, connectionLimit: 5, connectTimeout: 12000, idleTimeout: 15000, charset: 'utf8mb4', enableKeepAlive: true, keepAliveInitialDelay: 10000,
     supportBigNumbers: true, dateStrings: true, multipleStatements: false,
   });
   // Runs first on every new connection, before any query that uses it.

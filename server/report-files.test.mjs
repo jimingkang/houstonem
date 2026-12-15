@@ -89,7 +89,7 @@ for (const backend of backends) test('the lab files reports in folders per clien
     const declared = new FormData(); declared.set('upload_total', String(501 * 1024 * 1024)); declared.append('files', new Blob(['%PDF-']), 'x.pdf');
     assert.equal((await fetch(`${base}/api/admin/customers/${client}/files`, { method: 'POST', headers: { Cookie: admin }, body: declared })).status, 413);
     const limits = (await (await get(`/api/admin/customers/${client}/files`, admin)).json()).limits;
-    assert.deepEqual(limits, { fileBytes: 100 * 1024 * 1024, uploadBytes: 500 * 1024 * 1024 });
+    assert.deepEqual(limits, { fileBytes: 20 * 1024 * 1024, uploadBytes: 500 * 1024 * 1024 });
 
     // Rename keeps the type, move checks the destination, folders cannot move into themselves.
     const tree = await (await get(`/api/admin/customers/${client}/files`, admin)).json();
