@@ -18,16 +18,6 @@ export const CAPABILITY_SOURCES: Record<string, CapabilitySource> = {
     "name": "EDS: spot, area, line scan and elemental mapping",
     "summary": "SEM-EDS shows what a surface looks like from millimetres down to tens of nanometres, and which elements are present at each feature you can see."
   },
-  "fib-sem": {
-    "source": "tem",
-    "name": null,
-    "summary": "See inside a material at the scale where its behaviour is decided: the interface between a coating and its substrate, the boundary between particles, a precipitate in a grain, a defect a few nanometres across."
-  },
-  "stem": {
-    "source": "tem",
-    "name": null,
-    "summary": "See inside a material at the scale where its behaviour is decided: the interface between a coating and its substrate, the boundary between particles, a precipitate in a grain, a defect a few nanometres across."
-  },
   "tem-hrtem": {
     "source": "tem",
     "name": "TEM and high-resolution TEM",

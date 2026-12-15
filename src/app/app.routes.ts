@@ -37,6 +37,8 @@ export const routes: Routes = [
     title: 'Capabilities' + suffix,
     loadComponent: () => import('./pages/capabilities/capabilities').then((m) => m.CapabilitiesPage),
   },
+  { path: 'capabilities/fib-sem', redirectTo: 'capabilities/tem-hrtem', pathMatch: 'full' },
+  { path: 'capabilities/stem', redirectTo: 'capabilities/tem-hrtem', pathMatch: 'full' },
   {
     path: 'capabilities/:slug',
     loadComponent: () => import('./pages/capabilities/capability-detail').then((m) => m.CapabilityDetailPage),
