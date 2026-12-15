@@ -93,13 +93,20 @@ must be URL-encoded: `@` is `%40`, `#` is `%23`, `%` is `%25`).
 Click **Create**, then **Run NPM Install** (it installs only `mysql2` and `pg`), then
 **Restart**.
 
-## Test administrator admin / admin
+## Built-in administrator
 
-For testing, the Client Portal accepts the built-in administrator `admin` with password
-`admin`. It is checked in the code, not in the database, so it works even with an empty
-database, and it has full administrator rights. The log shows a WARNING line while it is
-on. Before real customers use the site, add the environment variable
-`ADMIN_BOOTSTRAP=0` and restart; the login then stops working.
+The Client Portal accepts the built-in administrator with user name `admin` and the
+administrator password (the project's default one, stored in the code only as a hash).
+It is checked in the code, not in the database, so it works even with an empty database,
+and it has full administrator rights.
+
+- To choose a different password, add the environment variable
+  `ADMIN_BOOTSTRAP_PASSWORD` with the new password and restart. Earlier admin sessions
+  are signed out.
+- To turn the built-in administrator off, add `ADMIN_BOOTSTRAP=0` and restart.
+
+A database account named `admin` that still has the old password `admin` gets the
+administrator password on the next start.
 
 ## 6. Check it
 

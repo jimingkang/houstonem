@@ -22,7 +22,7 @@ const schema = process.env.DATABASE_SCHEMA || 'houstonem_demo';
 let db;
 try {
   db = await openDatabaseUrl(url, schema);
-  if (process.env.DATABASE_SEED_DEMO === '1') { await seedPostgresDemo(db, schema); console.log('Demo accounts ready: test/test (client), admin/admin (administrator).'); }
+  if (process.env.DATABASE_SEED_DEMO === '1') { await seedPostgresDemo(db, schema); console.log('Demo accounts ready: test/test (client) and admin (administrator, with the administrator password).'); }
   const tables = isMysqlUrl(url)
     ? await db.prepare('SELECT table_name AS table_name FROM information_schema.tables WHERE table_schema=DATABASE() ORDER BY table_name').all()
     : await db.prepare('SELECT table_name FROM information_schema.tables WHERE table_schema=? ORDER BY table_name').all(schema);

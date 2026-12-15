@@ -10,7 +10,7 @@ import { transaction } from './transactions.mjs';
 import { seedPostgresDemo } from './seed-postgres.mjs';
 import { addCustomer, openDatabase } from './db.mjs';
 import { seedLocalAdministrator, seedTestCustomer } from './seed-test.mjs';
-import { createBuiltInAdmin } from './builtin-admin.mjs';
+import { createBuiltInAdmin, upgradeSeededAdmin } from './builtin-admin.mjs';
 import { createChatHandler } from './chat.mjs';
 import { customerInquiries, customerOrders, migrateInquiryOrders } from './orders.mjs';
 import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
@@ -161,7 +161,8 @@ export async function startServer() {
     if (external && process.env.DATABASE_SEED_DEMO === '1') await seedPostgresDemo(db, schema);
     if (!external && (demo || process.env.NODE_ENV !== 'production')) seedTestCustomer(db);
     if (!external && (demo || (process.env.NODE_ENV === 'development' && process.env.HOST === '127.0.0.1'))) seedLocalAdministrator(db);
-    if (process.env.ADMIN_BOOTSTRAP !== '0') console.warn('WARNING: the built-in test administrator admin / admin can sign in. Set ADMIN_BOOTSTRAP=0 to turn it off before going live.');
+    if (await upgradeSeededAdmin(db)) console.log('Changed the password of the database account "admin" from the old default to the administrator password.');
+    if (process.env.ADMIN_BOOTSTRAP !== '0') console.warn(`Built-in administrator "admin" is on (password: ${process.env.ADMIN_BOOTSTRAP_PASSWORD ? 'ADMIN_BOOTSTRAP_PASSWORD' : 'the default administrator password'}). Set ADMIN_BOOTSTRAP=0 to turn it off.`);
     const moved = await migrateInquiryOrders(db);
     if (moved) console.log(`Moved ${moved} project inquiries saved as orders to inquiries.`);
     console.log(`Database: ${info.label}${external ? ' (tables created if missing; existing data is kept)' : ''}`);

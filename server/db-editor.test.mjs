@@ -14,7 +14,7 @@ for (const backend of backends) test(`administrators view and edit database tabl
   await db.prepare('INSERT INTO administrators VALUES (?)').run(staff);
   const client = await addCustomer(db, 'client@example.com', 'Client-password-123', 'Client', 'Acme');
   await db.prepare("INSERT INTO orders(id,customer_id,request_id,request_hash,subtotal_cents,shipping_name,shipping_email,shipping_address,notes,created_at) VALUES('o-1',?,'r','h',100,'C','c@example.com','','','2026-01-01')").run(client);
-  const server = createPortalServer(db);
+  const server = createPortalServer(db, { builtInAdmin: { enabled: true, secret: 'test-secret', password: 'Test-admin-9' } });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (path, body, cookie) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
@@ -89,7 +89,7 @@ for (const backend of backends) test(`administrators view and edit database tabl
     assert.equal((await (await get('/api/admin/db/tables/customers?sort=password_hash', admin)).json()).sort, null);
 
     // Accounts: create, edit, reset password, grant and remove admin rights, delete.
-    const builtIn = await login('admin', 'admin');
+    const builtIn = await login('admin', 'Test-admin-9');
     assert.ok(builtIn);
     assert.equal((await get('/api/admin/db/accounts', customer)).status, 401);
     assert.equal((await post('/api/admin/db/accounts/create', { email: 'bad', name: 'X', password: 'Account-pass-1' }, builtIn)).status, 400);
