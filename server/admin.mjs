@@ -3,7 +3,7 @@ import { isDbEditorPath, serveDbEditor } from './db-editor.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
 import { adminOrderFilesPath, sendInquiryFile, sendOrderFile, uploadOrderFiles } from './order-files.mjs';
 import { inquiryFiles } from './orders.mjs';
-import { adminReportFiles, attachment, REPORT_COUNT_SQL } from './report-files.mjs';
+import { adminReportFiles, adminZipPath, attachment, REPORT_COUNT_SQL, sendFolderZip } from './report-files.mjs';
 import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, setFeedbackPublished } from './feedback.mjs';
 
 const PAGE_SIZE = 25;
@@ -17,6 +17,8 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
   const publishFeedback = req.method === 'POST' && feedbackPublishPath.exec(url.pathname);
   if (publishFeedback) return setFeedbackPublished(req, json, db, publishFeedback[1]);
   if (req.method === 'POST' && adminOrderFilesPath.test(url.pathname)) return uploadOrderFiles(req, json, db, user, url.pathname, { lab: true });
+  const zip = req.method === 'GET' && adminZipPath.exec(url.pathname);
+  if (zip) return sendFolderZip(res, json, db, Number(zip[1]), zip[2]);
   // Report folders and files: list, upload, create, rename, move and delete.
   if (await adminReportFiles(req, json, db, url.pathname) !== false) return;
   if (req.method === 'POST') return mutateAdmin(req, json, db, url.pathname);

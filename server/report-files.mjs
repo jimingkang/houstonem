@@ -6,6 +6,7 @@
 import { TYPES } from './order-files.mjs';
 import { InputError, readBody } from './admin-actions.mjs';
 import { transaction } from './transactions.mjs';
+import { MAX_ZIP_BYTES, writeZip } from './zip.mjs';
 
 export const REPORT_FOLDER_POSTGRES_COLUMNS = 'ALTER TABLE reports ADD COLUMN IF NOT EXISTS folder_id INTEGER;';
 export function initializeReportFoldersSqlite(db) {
@@ -19,7 +20,7 @@ const foldersPath = /^\/api\/admin\/customers\/(\d{1,15})\/folders$/;
 const folderActionPath = /^\/api\/admin\/folders\/(\d{1,15})\/(rename|move|delete)$/;
 const fileActionPath = /^\/api\/admin\/reports\/(\d{1,15})\/(rename|move|delete)$/;
 export const MAX_REPORT_FILE = 25 * 1024 * 1024;
-const MAX_FILES_PER_UPLOAD = 10;
+const MAX_FILES_PER_UPLOAD = 20;
 const MAX_UPLOAD = 100 * 1024 * 1024;
 export const REPORT_EXTENSIONS = Object.keys(TYPES);
 
@@ -200,25 +201,100 @@ async function upload(req, json, db, customerId) {
   const files = data.getAll('files').filter(file => file instanceof File);
   if (!files.length) return json(400, { error: 'Choose at least one file.' });
   if (files.length > MAX_FILES_PER_UPLOAD) return json(400, { error: `Upload up to ${MAX_FILES_PER_UPLOAD} files at a time.` });
+  // A folder upload sends, for each file, its subfolder inside the uploaded folder ("Project A/Images");
+  // those folders are found or created under the current folder, keeping the structure.
+  const paths = data.getAll('paths').map(value => typeof value === 'string' ? value : '');
+  if (paths.length && paths.length !== files.length) return json(400, { error: 'Invalid folder upload.' });
+  const segments = [];
+  for (const path of paths) {
+    const parts = path.split('/').filter(part => part.trim() && part !== '.');
+    if (parts.length > 10 || parts.includes('..')) return json(400, { error: 'Folders can be nested up to 10 levels.' });
+    segments.push(parts.map(part => cleanName(part, 'a folder name')));
+  }
   const contents = [];
-  for (const file of files) {
-    const extension = extensionOf(file.name);
-    if (!TYPES[extension]) return json(400, { error: `${file.name}: this file type is not accepted.` });
-    if (file.size < 1) return json(400, { error: `${file.name} is empty.` });
-    if (file.size > MAX_REPORT_FILE) return json(413, { error: `${file.name} is larger than 25 MB.` });
+  for (const [index, file] of files.entries()) {
+    // Browsers may send a folder upload's file name with its path ("Project/Images/a.png"); keep the last part.
+    const baseName = file.name.split(/[\\/]/).pop() || file.name;
+    const extension = extensionOf(baseName);
+    if (!TYPES[extension]) return json(400, { error: `${baseName}: this file type is not accepted.` });
+    if (file.size < 1) return json(400, { error: `${baseName} is empty.` });
+    if (file.size > MAX_REPORT_FILE) return json(413, { error: `${baseName} is larger than 25 MB.` });
     const content = Buffer.from(await file.arrayBuffer());
-    if (extension === 'pdf' && content.subarray(0, 5).toString() !== '%PDF-') return json(400, { error: `${file.name} is not a PDF file.` });
+    if (extension === 'pdf' && content.subarray(0, 5).toString() !== '%PDF-') return json(400, { error: `${baseName} is not a PDF file.` });
     // Long names are shortened, keeping the extension.
-    const stem = file.name.slice(0, file.name.length - extension.length - 1).slice(0, 140);
-    contents.push({ name: cleanName(`${stem}.${extension}`, 'a file name'), extension, content });
+    const stem = baseName.slice(0, baseName.length - extension.length - 1).slice(0, 140);
+    contents.push({ name: cleanName(`${stem}.${extension}`, 'a file name'), extension, content, parts: segments[index] ?? [] });
   }
   const today = new Date().toISOString().slice(0, 10);
   const uploaded = [];
-  for (const { name, extension, content } of contents) {
-    const filename = await freeFileName(db, customerId, folder?.id ?? null, name);
+  let folders = 0;
+  for (const { name, extension, content, parts } of contents) {
+    let target = folder;
+    for (const part of parts) {
+      const parentId = target?.id ?? null;
+      const found = await db.prepare(`SELECT id,name FROM report_folders WHERE customer_id=? AND ${sameParent(parentId)} AND lower(name)=lower(?) ORDER BY id`).get(...args(customerId, parentId), part);
+      if (found) target = { id: Number(found.id), name: found.name };
+      else {
+        const { id } = await db.prepare('INSERT INTO report_folders(customer_id,parent_id,name,created_at) VALUES(?,?,?,?) RETURNING id').get(customerId, parentId, part, new Date().toISOString());
+        target = { id: Number(id), name: part };
+        folders++;
+      }
+    }
+    const filename = await freeFileName(db, customerId, target?.id ?? null, name);
     const { id } = await db.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,issued_at,filename,mime,content,folder_id) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id')
-      .get(customerId, stemOf(filename), folder?.name ?? '', '', 'Ready', today, filename, TYPES[extension], content, folder?.id ?? null);
-    uploaded.push({ id: Number(id), filename });
+      .get(customerId, stemOf(filename), target?.name ?? '', '', 'Ready', today, filename, TYPES[extension], content, target?.id ?? null);
+    uploaded.push({ id: Number(id), filename, folder_id: target?.id ?? null });
   }
-  return json(201, { uploaded });
+  return json(201, { uploaded, folders });
+}
+
+/** GET /api/reports/folders/:id/zip (the client) and /api/admin/customers/:customer/folders/:id/zip; "root" is every file. */
+export const clientZipPath = /^\/api\/reports\/folders\/(\d{1,15}|root)\/zip$/;
+export const adminZipPath = /^\/api\/admin\/customers\/(\d{1,15})\/folders\/(\d{1,15}|root)\/zip$/;
+
+/**
+ * Streams one folder of one customer as a .zip, subfolders included. A folder of another
+ * customer is "not found". Clients get only published files (Ready, with content).
+ */
+export async function sendFolderZip(res, json, db, customerId, rawFolderId, { client = false } = {}) {
+  const folders = (await db.prepare('SELECT id,parent_id,name FROM report_folders WHERE customer_id=?').all(customerId))
+    .map(f => ({ id: Number(f.id), parent_id: numberOrNull(f.parent_id), name: f.name }));
+  const rootId = rawFolderId === 'root' ? null : Number(rawFolderId);
+  const root = rootId === null ? null : folders.find(f => f.id === rootId);
+  if (rootId !== null && !root) return json(404, { error: 'Folder not found.' });
+  // Each folder's path inside the zip; a folder download starts with that folder's own name.
+  const paths = new Map([[rootId, root ? root.name + '/' : '']]);
+  const queue = [rootId];
+  while (queue.length) {
+    const parent = queue.shift();
+    for (const folder of folders.filter(f => f.parent_id === parent)) {
+      paths.set(folder.id, `${paths.get(parent)}${folder.name}/`);
+      queue.push(folder.id);
+    }
+  }
+  const files = (await db.prepare(`SELECT id,folder_id,filename,LENGTH(content) AS size FROM reports WHERE customer_id=? AND content IS NOT NULL${client ? " AND status='Ready'" : ''} ORDER BY filename,id`).all(customerId))
+    .map(f => ({ id: Number(f.id), folder_id: numberOrNull(f.folder_id), filename: f.filename || `report-${f.id}`, size: Number(f.size) }))
+    .filter(f => paths.has(f.folder_id));
+  if (files.length > 60000 || files.reduce((total, f) => total + f.size, 0) > MAX_ZIP_BYTES) return json(413, { error: 'This folder is too large to download as one .zip. Download its subfolders separately.' });
+  const entries = [...[...paths.values()].filter(path => path).map(path => ({ dir: path })), ...files];
+  // Two files can share a name after a move between folders: later ones get " (2)".
+  const used = new Set();
+  const unique = name => {
+    const dot = name.lastIndexOf('.'), slash = name.lastIndexOf('/');
+    const stem = dot > slash + 1 ? name.slice(0, dot) : name, ext = dot > slash + 1 ? name.slice(dot) : '';
+    let candidate = name;
+    for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${stem} (${n})${ext}`;
+    used.add(candidate.toLowerCase());
+    return candidate;
+  };
+  res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': attachment(`${root ? root.name : 'Reports'}.zip`) });
+  let index = 0;
+  await writeZip(res, async () => {
+    const entry = entries[index++];
+    if (!entry) return null;
+    if (entry.dir) return { name: unique(entry.dir) };
+    const row = await db.prepare('SELECT content FROM reports WHERE id=? AND customer_id=?').get(entry.id, customerId);
+    return { name: unique(paths.get(entry.folder_id) + entry.filename), content: row?.content ? Buffer.from(row.content) : Buffer.alloc(0) };
+  });
+  res.end();
 }

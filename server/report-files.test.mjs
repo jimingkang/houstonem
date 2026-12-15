@@ -27,10 +27,11 @@ for (const backend of backends) test('the lab files reports in folders per clien
   };
   const get = async (path, cookie) => fetch(base + path, { headers: { Cookie: cookie } });
   const post = (path, cookie, body) => fetch(base + path, { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const upload = (customerId, cookie, folderId, files) => {
+  const upload = (customerId, cookie, folderId, files, paths = []) => {
     const body = new FormData();
     if (folderId !== null) body.set('folder_id', String(folderId));
     for (const [name, content] of files) body.append('files', new Blob([content]), name);
+    for (const path of paths) body.append('paths', path);
     return fetch(`${base}/api/admin/customers/${customerId}/files`, { method: 'POST', headers: { Cookie: cookie }, body });
   };
   try {
@@ -56,6 +57,17 @@ for (const backend of backends) test('the lab files reports in folders per clien
     assert.equal((await upload(client, admin, 999999, [['a.pdf', '%PDF-']])).status, 404);
     assert.equal((await upload(client, buyer, sem.id, [['a.pdf', '%PDF-']])).status, 403);
     const chinese = await (await upload(client, admin, ftir.id, [['光谱报告.pdf', '%PDF-1.4 c']])).json();
+
+    // A whole local folder: subfolders are created (or reused) under the current folder.
+    const tree0 = await upload(client, admin, sem.id, [['a.pdf', '%PDF-1.4 x'], ['b.csv', '1,2'], ['c.png', 'png']], ['Run 1', 'Run 1/Data', 'batch 7']);
+    assert.equal(tree0.status, 201);
+    const made = await tree0.json();
+    assert.equal(made.folders, 2, 'Run 1 and Run 1/Data are new; "batch 7" reuses Batch 7');
+    assert.equal(made.uploaded[2].folder_id, batch.id);
+    assert.equal((await upload(client, admin, sem.id, [['x.pdf', '%PDF-']], ['../up'])).status, 400);
+    for (const id of made.uploaded.map(f => f.id)) assert.equal((await post(`/api/admin/reports/${id}/delete`, admin, {})).status, 200, 'single files delete');
+    const runs = (await (await get(`/api/admin/customers/${client}/files`, admin)).json()).folders.filter(f => f.name.startsWith('Run 1') || f.name === 'Data');
+    for (const folder of runs.filter(f => f.name === 'Run 1')) assert.equal((await post(`/api/admin/folders/${folder.id}/delete`, admin, {})).status, 200);
 
     // Rename keeps the type, move checks the destination, folders cannot move into themselves.
     const tree = await (await get(`/api/admin/customers/${client}/files`, admin)).json();
@@ -85,7 +97,19 @@ for (const backend of backends) test('the lab files reports in folders per clien
     assert.equal(download.headers.get('content-type'), 'application/pdf');
     assert.match(download.headers.get('content-disposition'), /filename\*=UTF-8''%E5%85%89/);
     assert.equal(await download.text(), '%PDF-1.4 c');
+    // A whole folder downloads as a .zip with its subfolders; another client gets "not found".
+    const zipped = await get(`/api/reports/folders/${sem.id}/zip`, buyer);
+    assert.equal(zipped.status, 200);
+    assert.equal(zipped.headers.get('content-type'), 'application/zip');
+    const zipBytes = Buffer.from(await zipped.arrayBuffer());
+    assert.equal(zipBytes.subarray(0, 4).toString('hex'), '504b0304');
+    for (const name of ['SEM-EDX Analysis/Report.pdf', 'SEM-EDX Analysis/Batch 7 – final/old.pdf']) assert.ok(zipBytes.includes(Buffer.from(name)), name);
+    if (process.env.ZIP_OUT) (await import('node:fs')).writeFileSync(process.env.ZIP_OUT, zipBytes);
+    assert.equal((await get(`/api/reports/folders/root/zip`, buyer)).status, 200);
+    assert.equal((await get(`/api/admin/customers/${client}/folders/${sem.id}/zip`, admin)).status, 200);
     const outsider = await signIn('other@example.com', 'other-password-123');
+    assert.equal((await get(`/api/reports/folders/${sem.id}/zip`, outsider)).status, 404);
+    assert.equal((await get(`/api/admin/customers/${client}/folders/${sem.id}/zip`, buyer)).status, 403);
     assert.equal((await get(`/api/reports/${chinese.uploaded[0].id}/download`, outsider)).status, 404);
     assert.deepEqual((await (await get('/api/reports/files', outsider)).json()).files, []);
     assert.equal((await get(`/api/admin/customers/${client}/files`, buyer)).status, 403);

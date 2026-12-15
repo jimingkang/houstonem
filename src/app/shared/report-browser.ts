@@ -8,7 +8,11 @@ type Editing = { kind: 'folder' | 'file'; id: number; action: 'rename' | 'move' 
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip';
 const MAX_FILE_MB = 25;
-const MAX_FILES = 10;
+/** Files and bytes sent in one request; larger uploads go in several batches. */
+const BATCH_FILES = 10;
+const BATCH_BYTES = 60 * 1024 * 1024;
+const EXTENSIONS = new Set(ACCEPT.split(',').map(ext => ext.slice(1)));
+type Upload = { file: File; path: string };
 
 /**
  * A file drive of one client's reports, in folders named after a service or project.
@@ -25,13 +29,16 @@ const MAX_FILES = 10;
           <button type="button" (click)="open(null)" [attr.aria-current]="current() === null ? 'page' : null">{{ admin() ? 'All files' : 'My reports' }}</button>
           @for (folder of path(); track folder.id) { <span aria-hidden="true">›</span><button type="button" (click)="open(folder.id)" [attr.aria-current]="current() === folder.id ? 'page' : null">{{ folder.name }}</button> }
         </nav>
-        <label class="find"><span class="sr-only">Search files</span><input type="search" placeholder="Search all files…" [ngModel]="query()" (ngModelChange)="query.set($event)"></label>
+        <div class="tools">@if (allFiles().length) {<a class="zip" [href]="zipUrl(current())" [attr.download]="currentName() + '.zip'">⤓ {{ current() === null ? 'Download all' : 'Download this folder' }} (.zip)</a>}
+        <label class="find"><span class="sr-only">Search files</span><input type="search" placeholder="Search all files…" [ngModel]="query()" (ngModelChange)="query.set($event)"></label></div>
       </div>
       @if (admin()) {
         <div class="actions">
           <button type="button" class="btn btn-outline" (click)="creating.set(!creating())" [disabled]="busy()">＋ New folder</button>
-          <label class="btn btn-primary upload" [class.disabled]="busy()">⤒ Upload files<input #picker type="file" multiple [accept]="accept" [disabled]="busy()" (change)="upload(picker.files); picker.value=''"></label>
-          <small>Up to {{ maxFiles }} files at a time, {{ maxFileMb }} MB each: PDF, images, Word, Excel, PowerPoint, CSV, TXT or ZIP. You can also drag files here.</small>
+          <label class="btn btn-primary upload" [class.disabled]="busy()">⤒ Upload files<input #picker type="file" multiple [accept]="accept" [disabled]="busy()" (change)="uploadFiles(picker.files); picker.value=''"></label>
+          <label class="btn btn-outline upload" [class.disabled]="busy()">⤒ Upload folder<input #folderPicker type="file" webkitdirectory multiple [disabled]="busy()" (change)="uploadFiles(folderPicker.files, true); folderPicker.value=''"></label>
+          <small>Files up to {{ maxFileMb }} MB each: PDF, images, Word, Excel, PowerPoint, CSV, TXT or ZIP. Upload a whole folder to keep its subfolders. </small>
+          <p class="dropzone" aria-hidden="true">{{ dragging() ? 'Drop to upload to ' + currentName() : 'Or drag files or folders here to upload them to ' + currentName() }}</p>
         </div>
         @if (creating()) {
           <form class="inline" (ngSubmit)="createFolder()">
@@ -46,7 +53,7 @@ const MAX_FILES = 10;
       @if (loading()) { <p class="empty" role="status">Loading files…</p> }
       @else {
         <div class="table-scroll"><table>
-          <thead><tr><th scope="col">Name</th><th scope="col">Size</th><th scope="col">Date</th>@if (admin()) {<th scope="col"><span class="sr-only">Actions</span></th>}</tr></thead>
+          <thead><tr><th scope="col">Name</th><th scope="col">Size</th><th scope="col">Date</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
             @if (!searching() && current() !== null) {
               <tr class="up"><td colspan="4"><button type="button" class="name" (click)="open(parentOf(current()))"><span class="icon" aria-hidden="true">↰</span>Up one level</button></td></tr>
@@ -56,7 +63,7 @@ const MAX_FILES = 10;
                 <tr>
                   <td><button type="button" class="name" (click)="open(folder.id)"><span class="icon folder" aria-hidden="true"></span><strong>{{ folder.name }}</strong></button><small>{{ count(folder.id) }}</small></td>
                   <td>—</td><td>{{ folder.created_at.slice(0, 10) }}</td>
-                  @if (admin()) { <td class="row-actions"><button type="button" (click)="edit('folder', folder.id, 'rename', folder.name)">Rename</button><button type="button" (click)="edit('folder', folder.id, 'move')">Move</button><button type="button" class="danger" (click)="edit('folder', folder.id, 'delete')">Delete</button></td> }
+                  <td class="row-actions"><a [href]="zipUrl(folder.id)" [attr.download]="folder.name + '.zip'">Download .zip</a>@if (admin()) {<button type="button" (click)="edit('folder', folder.id, 'rename', folder.name)">Rename</button><button type="button" (click)="edit('folder', folder.id, 'move')">Move</button><button type="button" class="danger" (click)="edit('folder', folder.id, 'delete')">Delete</button>}</td>
                 </tr>
                 @if (isEditing('folder', folder.id)) { <tr class="editor"><td colspan="4"><ng-container [ngTemplateOutlet]="editor" /></td></tr> }
               }
@@ -67,7 +74,7 @@ const MAX_FILES = 10;
                   @if (file.filename && file.size) { <a [href]="downloadUrl(file)" [attr.download]="file.filename">{{ file.filename }}</a> } @else { <strong>{{ file.filename || file.title }}</strong> }</span>
                   @if (searching()) { <small>{{ folderPath(file.folder_id) }}</small> } @else if (file.status !== 'Ready') { <small>{{ file.status }}</small> }</td>
                 <td>{{ size(file.size) }}</td><td>{{ file.issued_at || '—' }}</td>
-                @if (admin()) { <td class="row-actions"><button type="button" (click)="edit('file', file.id, 'rename', file.filename || file.title)">Rename</button><button type="button" (click)="edit('file', file.id, 'move')">Move</button><button type="button" class="danger" (click)="edit('file', file.id, 'delete')">Delete</button></td> }
+                <td class="row-actions">@if (file.filename && file.size) {<a [href]="downloadUrl(file)" [attr.download]="file.filename">Download</a>}@if (admin()) {<button type="button" (click)="edit('file', file.id, 'rename', file.filename || file.title)">Rename</button><button type="button" (click)="edit('file', file.id, 'move')">Move</button><button type="button" class="danger" (click)="edit('file', file.id, 'delete')">Delete</button>}</td>
               </tr>
               @if (isEditing('file', file.id)) { <tr class="editor"><td colspan="4"><ng-container [ngTemplateOutlet]="editor" /></td></tr> }
             }
@@ -101,7 +108,7 @@ const MAX_FILES = 10;
     .toolbar{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap}
     .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;font-size:.9rem}.crumbs button{border:0;background:none;padding:.2rem 0;font:inherit;color:var(--primary);cursor:pointer;text-decoration:underline}.crumbs button[aria-current=page]{color:var(--ink);font-weight:600;text-decoration:none;cursor:default}.crumbs span{color:var(--muted)}
     .find{margin:0;min-width:12rem;max-width:18rem;flex:1}.find input{width:100%;padding:.5rem .6rem;border:1px solid var(--line);background:#fff;font:inherit;font-size:.82rem;color:var(--ink)}
-    .actions{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.actions small{color:var(--muted);font-size:.75rem;flex-basis:100%}.actions .btn{font-size:.82rem}
+    .actions{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.actions small{color:var(--muted);font-size:.75rem;flex-basis:100%}.actions .btn{font-size:.82rem}.dropzone{flex-basis:100%;margin:0;padding:.9rem;border:2px dashed var(--line);text-align:center;color:var(--muted);font-size:.82rem;background:#fafcfb}.dragging .dropzone{border-color:var(--primary);color:var(--primary);background:#eef7f7}
     .upload{position:relative;overflow:hidden;cursor:pointer;margin:0}.upload input{position:absolute;inset:0;opacity:0;cursor:pointer}.upload.disabled{opacity:.6;pointer-events:none}
     .inline{display:flex;align-items:flex-end;gap:.6rem;flex-wrap:wrap;padding:.6rem;background:#f6f9f6;border:1px solid var(--line)}.inline label{display:grid;gap:.2rem;font-size:.78rem;font-weight:600;margin:0;flex:1;min-width:14rem}.inline input,.inline select{width:100%;padding:.5rem;border:1px solid var(--line);background:#fff;font:inherit;color:var(--ink)}.inline .btn{font-size:.82rem}.confirm span{flex:1;min-width:14rem}
     .table-scroll{overflow:auto;border:1px solid var(--line)}table{border-collapse:collapse;width:100%;background:#fff;text-align:left}th{font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;background:#f4f7f7;color:var(--muted);font-weight:500;white-space:nowrap}td,th{padding:.6rem .75rem;border-bottom:1px solid var(--line);vertical-align:middle}td{overflow-wrap:anywhere}td:nth-child(2),td:nth-child(3){white-space:nowrap}td small{display:block;color:var(--muted);font-size:.72rem;margin:.15rem 0 0 2.1rem}
@@ -109,7 +116,7 @@ const MAX_FILES = 10;
     .icon{flex:none;display:inline-grid;place-items:center;width:1.5rem;height:1.8rem;border-radius:2px;background:#e8eef0;color:#40616a;font:700 .5rem var(--font-mono, monospace);text-transform:uppercase}.icon[data-type=pdf]{background:#fbe5e1;color:#b3261e}.icon[data-type=xls],.icon[data-type=csv]{background:#e2f1e6;color:#1f6b3a}.icon[data-type=doc]{background:#e3ebf8;color:#2b579a}.icon[data-type=img]{background:#f3ecdc;color:#7a5a12}
     .icon.folder{width:1.6rem;height:1.25rem;background:#e9b949;border-radius:2px 4px 4px 4px;position:relative}.icon.folder::before{content:'';position:absolute;left:0;top:-.25rem;width:.7rem;height:.3rem;background:#e9b949;border-radius:2px 2px 0 0}
     .up .name{color:var(--primary);font-size:.82rem}
-    .row-actions{white-space:nowrap;text-align:right}.row-actions button{border:0;background:none;color:var(--primary);font:600 .75rem var(--font-sans, inherit);cursor:pointer;padding:.2rem .35rem}.row-actions .danger{color:#b3261e}
+    .row-actions{white-space:nowrap;text-align:right}.row-actions button{border:0;background:none;color:var(--primary);font:600 .75rem var(--font-sans, inherit);cursor:pointer;padding:.2rem .35rem}.row-actions .danger{color:#b3261e}.row-actions a{color:var(--primary);font:600 .75rem var(--font-sans, inherit);padding:.2rem .35rem;text-decoration:none}.tools{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;flex:1;justify-content:flex-end}.zip{font-size:.82rem;font-weight:600;color:var(--primary);white-space:nowrap}
     .editor td{background:#fafcfb}.empty{color:var(--muted);padding:1.2rem .75rem}.notice{color:var(--primary);margin:0}.error{color:#8a3326;background:#fff0ed;padding:.6rem;margin:0}
     .text-link{border:0;background:none;font:inherit;cursor:pointer;padding:0;text-decoration:underline;color:var(--primary)}.btn-danger{background:#b3261e;color:#fff;border:1px solid #b3261e}
     @media(max-width:650px){.row-actions{white-space:normal}.find{max-width:none}}
@@ -121,7 +128,6 @@ export class ReportBrowser {
   protected readonly admin = computed(() => this.mode() === 'admin');
   protected readonly accept = ACCEPT;
   protected readonly maxFileMb = MAX_FILE_MB;
-  protected readonly maxFiles = MAX_FILES;
 
   protected readonly allFolders = signal<ReportFolder[]>([]);
   protected readonly allFiles = signal<ReportFile[]>([]);
@@ -211,6 +217,11 @@ export class ReportBrowser {
     if (!bytes) return '—';
     return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   }
+  /** A folder (null: everything) as one .zip with its subfolders. */
+  protected zipUrl(folderId: number | null) {
+    const id = folderId === null ? 'root' : folderId;
+    return this.admin() ? `/api/admin/customers/${this.customerId()}/folders/${id}/zip` : `/api/reports/folders/${id}/zip`;
+  }
   protected downloadUrl(file: ReportFile) { return (this.admin() ? '/api/admin/reports/' : '/api/reports/') + file.id + '/download'; }
 
   protected isEditing(kind: 'folder' | 'file', id: number) { const job = this.editing(); return !!job && job.kind === kind && job.id === id; }
@@ -255,16 +266,53 @@ export class ReportBrowser {
     if (await this.send(`customers/${this.customerId()}/folders`, { name, parent_id: this.current() }, `Folder "${name}" created.`)) { this.folderName = ''; this.creating.set(false); }
   }
 
-  protected async upload(list: FileList | null | undefined) {
+  /** Files from a picker; from the folder picker each keeps its folder path ("Project A/Images"). */
+  protected uploadFiles(list: FileList | null | undefined, folders = false) {
     const files = [...(list ?? [])];
-    if (!files.length || !this.admin()) return;
-    if (files.length > MAX_FILES) { this.notice.set(''); this.error.set(`Choose up to ${MAX_FILES} files at a time.`); return; }
-    const large = files.find(file => file.size > MAX_FILE_MB * 1024 * 1024);
-    if (large) { this.notice.set(''); this.error.set(`${large.name} is larger than ${MAX_FILE_MB} MB.`); return; }
-    const body = new FormData();
-    if (this.current() !== null) body.set('folder_id', String(this.current()));
-    for (const file of files) body.append('files', file);
-    await this.send(`customers/${this.customerId()}/files`, body, `${files.length} file${files.length === 1 ? '' : 's'} uploaded to ${this.currentName()}. The client can download ${files.length === 1 ? 'it' : 'them'} in the Client Portal.`);
+    void this.upload(files.map(file => ({ file, path: folders ? (file.webkitRelativePath || '').split('/').slice(0, -1).join('/') : '' })));
+  }
+
+  protected async upload(items: Upload[]) {
+    if (!items.length || !this.admin() || this.busy()) return;
+    // Hidden system files (.DS_Store, Thumbs.db) and unsupported or oversized files are skipped and listed.
+    const skipped: string[] = [];
+    const accepted = items.filter(({ file }) => {
+      const ext = /\.([a-z0-9]{1,5})$/i.exec(file.name)?.[1].toLowerCase() ?? '';
+      if (file.name.startsWith('.') || /^thumbs\.db$|^desktop\.ini$/i.test(file.name)) return false;
+      if (!EXTENSIONS.has(ext) || file.size < 1 || file.size > MAX_FILE_MB * 1024 * 1024) { skipped.push(file.name); return false; }
+      return true;
+    });
+    this.error.set('');
+    this.notice.set('');
+    if (!accepted.length) { this.error.set(skipped.length ? `No files uploaded. Not accepted (type, empty or over ${MAX_FILE_MB} MB): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}` : 'No files to upload.'); return; }
+    const batches: Upload[][] = [];
+    let batch: Upload[] = [], bytes = 0;
+    for (const item of accepted) {
+      if (batch.length && (batch.length >= BATCH_FILES || bytes + item.file.size > BATCH_BYTES)) { batches.push(batch); batch = []; bytes = 0; }
+      batch.push(item); bytes += item.file.size;
+    }
+    batches.push(batch);
+    const where = this.currentName();
+    const withFolders = accepted.some(item => item.path);
+    this.busy.set(true);
+    let done = 0;
+    try {
+      for (const group of batches) {
+        this.notice.set(`Uploading ${done + 1}–${done + group.length} of ${accepted.length} files…`);
+        const body = new FormData();
+        if (this.current() !== null) body.set('folder_id', String(this.current()));
+        for (const { file } of group) body.append('files', file, file.name);
+        if (withFolders) for (const { path } of group) body.append('paths', path);
+        const response = await fetch(`/api/admin/customers/${this.customerId()}/files`, { method: 'POST', body });
+        const result = await response.json().catch(() => ({}));
+        if (response.status === 405) throw new Error('The server does not support this action yet. Restart the Node server so it runs the latest code, then try again.');
+        if (!response.ok) throw new Error(`${result.error || 'Unable to upload the files.'}${done ? ` ${done} of ${accepted.length} files were uploaded before this.` : ''}`);
+        done += group.length;
+      }
+      this.notice.set(`${done} file${done === 1 ? '' : 's'} uploaded to ${where}${withFolders ? ', with their folders' : ''}. The client can download ${done === 1 ? 'it' : 'them'} in the Client Portal.`
+        + (skipped.length ? ` Skipped ${skipped.length} (type not accepted, empty or over ${MAX_FILE_MB} MB): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}` : ''));
+    } catch (error) { this.notice.set(''); this.error.set(error instanceof Error ? error.message : 'Unable to upload the files.'); }
+    finally { this.busy.set(false); await this.load(); }
   }
 
   protected dragOver(event: DragEvent) {
@@ -272,11 +320,32 @@ export class ReportBrowser {
     event.preventDefault();
     this.dragging.set(true);
   }
-  protected drop(event: DragEvent) {
+  /** Dropped files and folders; folders are read recursively and keep their structure. */
+  protected async drop(event: DragEvent) {
     if (!this.admin()) return;
     event.preventDefault();
     this.dragging.set(false);
-    void this.upload(event.dataTransfer?.files);
+    const entries = [...(event.dataTransfer?.items ?? [])].map(item => item.webkitGetAsEntry?.()).filter((entry): entry is FileSystemEntry => !!entry);
+    if (!entries.length) { this.uploadFiles(event.dataTransfer?.files); return; }
+    const items: Upload[] = [];
+    const walk = async (entry: FileSystemEntry, path: string): Promise<void> => {
+      if (entry.isFile) {
+        const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
+        items.push({ file, path });
+      } else if (entry.isDirectory) {
+        const reader = (entry as FileSystemDirectoryEntry).createReader();
+        const inside = path ? `${path}/${entry.name}` : entry.name;
+        // readEntries returns the folder in chunks until it returns an empty list.
+        for (;;) {
+          const chunk = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+          if (!chunk.length) break;
+          for (const child of chunk) await walk(child, inside);
+        }
+      }
+    };
+    try { for (const entry of entries) await walk(entry, ''); }
+    catch { this.error.set('Unable to read the dropped folder.'); return; }
+    await this.upload(items);
   }
 
   protected async rename() {

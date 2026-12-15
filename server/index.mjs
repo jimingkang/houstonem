@@ -17,7 +17,7 @@ import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
 import { adminOrderFilesPath, orderFilesPath, uploadOrderFiles, sendInquiryFile, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
-import { attachment, reportCount, reportFilesPath, reportTree } from './report-files.mjs';
+import { attachment, clientZipPath, reportCount, reportFilesPath, reportTree, sendFolderZip } from './report-files.mjs';
 import { createFeedbackHandler, publicFeedback } from './feedback.mjs';
 import { createStaticHandler } from './static.mjs';
 const derive = promisify(scrypt);
@@ -109,6 +109,9 @@ export function createPortalServer(db = openDatabase(), options = {}) {
       if (path === '/api/portal' && req.method === 'GET') return json(200,{customer:asCustomer(user),report_count:await reportCount(db,user.id),orders:await customerOrders(db,user.id),inquiries:await customerInquiries(db,user.id),subscriptions:await db.prepare('SELECT id,service,plan,status,renewal_date FROM subscriptions WHERE customer_id=?').all(user.id),reports:await db.prepare('SELECT id,title,sample_id,analysis,status,issued_at,filename FROM reports WHERE customer_id=? ORDER BY id DESC').all(user.id)});
       // The client's report folders and files, read-only.
       if (path === '/api/reports/files' && req.method === 'GET') return json(200,await reportTree(db,user.id,{client:true}));
+      // A whole folder of the client's own reports as one .zip.
+      const zip = req.method === 'GET' && clientZipPath.exec(path);
+      if (zip) return await sendFolderZip(res,json,db,user.id,zip[1],{client:true});
       if (orderFilesPath.test(path) && req.method === 'POST') return await uploadOrderFiles(req,json,db,user,path);
       if (req.method === 'GET' && await sendOrderFile(res,json,db,path,user.id)) return;
       if (req.method === 'GET' && await sendInquiryFile(res,json,db,path,user.id)) return;
