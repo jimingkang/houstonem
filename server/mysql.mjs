@@ -27,7 +27,8 @@ export const MYSQL_TABLES = [
     status TEXT NOT NULL, renewal_date VARCHAR(40), INDEX subscriptions_customer(customer_id), FOREIGN KEY(customer_id) REFERENCES customers(id)`],
   ['reports', `id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL, title TEXT NOT NULL, sample_id TEXT NOT NULL,
     analysis TEXT NOT NULL, status TEXT NOT NULL, issued_at VARCHAR(40), filename TEXT, mime TEXT, content LONGBLOB,
-    folder_id INT, INDEX reports_customer(customer_id), FOREIGN KEY(customer_id) REFERENCES customers(id)`],
+    folder_id INT, size BIGINT, INDEX reports_customer(customer_id), FOREIGN KEY(customer_id) REFERENCES customers(id)`],
+  ['report_chunks', `report_id INT NOT NULL, seq INT NOT NULL, data LONGBLOB NOT NULL, PRIMARY KEY(report_id,seq)`],
   ['report_folders', `id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, customer_id INT NOT NULL, parent_id INT, name TEXT NOT NULL, created_at VARCHAR(40) NOT NULL,
     INDEX report_folders_customer(customer_id), FOREIGN KEY(customer_id) REFERENCES customers(id)`],
   ['products', `id ${KEY} NOT NULL PRIMARY KEY, sku ${KEY} NOT NULL UNIQUE, name TEXT NOT NULL, category TEXT NOT NULL, description TEXT NOT NULL,
@@ -162,11 +163,14 @@ export async function openMysql(connectionString) {
   });
   const query = async (connection, sql, values) => (await connection.query({ sql, timeout: 20000 }, values))[0];
 
+  let maxPacket = null;
   try {
     const connection = await pool.getConnection();
     try {
       await connection.query("SELECT GET_LOCK('houstonem-schema', 30)");
       for (const statement of MYSQL_DDL) await connection.query(statement);
+      // The largest statement the server accepts: report uploads are limited to fit in it.
+      maxPacket = Number((await query(connection, 'SELECT @@max_allowed_packet AS packet', []))[0]?.packet) || null;
       // Tables created before the feedback publish option existed get the two columns added.
       const columns = new Set((await query(connection, "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='feedback'", []))
         .map(c => c.name));
@@ -174,8 +178,10 @@ export async function openMysql(connectionString) {
         if (!columns.has(column)) await connection.query(`ALTER TABLE feedback ADD COLUMN ${column} INT NOT NULL DEFAULT 0`);
       }
       // Reports uploaded before report folders existed stay at the top level (folder_id NULL).
-      const reportColumns = await query(connection, "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='reports' AND column_name='folder_id'", []);
-      if (!reportColumns.length) await connection.query('ALTER TABLE reports ADD COLUMN folder_id INT');
+      const reportColumns = new Set((await query(connection, "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='reports'", [])).map(c => c.name));
+      if (!reportColumns.has('folder_id')) await connection.query('ALTER TABLE reports ADD COLUMN folder_id INT');
+      // Large report files are stored in pieces (report_chunks); size is the whole file's size.
+      if (!reportColumns.has('size')) await connection.query('ALTER TABLE reports ADD COLUMN size BIGINT');
       // A convenience view for reading accounts in phpMyAdmin; the site does not need it,
       // so a database user without the CREATE VIEW privilege can still run the site.
       try { await connection.query(MYSQL_USERS_VIEW); }
@@ -200,6 +206,7 @@ export async function openMysql(connectionString) {
         throw error;
       } finally { connection.release(); }
     },
+    maxPacket,
     close: () => pool.end(),
   };
 }

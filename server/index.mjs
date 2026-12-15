@@ -17,7 +17,7 @@ import { INQUIRY_EMAIL, submitServiceOrder } from './service-orders.mjs';
 import { reportUploadPath } from './admin-actions.mjs';
 import { adminOrderFilesPath, orderFilesPath, uploadOrderFiles, sendInquiryFile, sendOrderFile } from './order-files.mjs';
 import { serveAdmin } from './admin.mjs';
-import { attachment, clientZipPath, reportCount, reportFilesPath, reportTree, sendFolderZip } from './report-files.mjs';
+import { clientZipPath, sendReport, reportCount, reportFilesPath, reportTree, sendFolderZip } from './report-files.mjs';
 import { createFeedbackHandler, publicFeedback } from './feedback.mjs';
 import { createStaticHandler } from './static.mjs';
 const derive = promisify(scrypt);
@@ -117,10 +117,9 @@ export function createPortalServer(db = openDatabase(), options = {}) {
       if (req.method === 'GET' && await sendInquiryFile(res,json,db,path,user.id)) return;
       const match = /^\/api\/reports\/(\d+)\/download$/.exec(path);
       if (match && req.method === 'GET') {
-        const report = await db.prepare("SELECT * FROM reports WHERE id=? AND customer_id=? AND status='Ready' AND content IS NOT NULL").get(Number(match[1]),user.id);
+        const report = await db.prepare("SELECT id,filename,mime FROM reports WHERE id=? AND customer_id=? AND status='Ready' AND content IS NOT NULL").get(Number(match[1]),user.id);
         if (!report) return json(404,{error:'Report not available.'});
-        res.writeHead(200,{'Content-Type':report.mime || 'application/octet-stream','Content-Disposition':attachment(report.filename)});
-        return res.end(Buffer.from(report.content));
+        return await sendReport(res,db,{id:Number(report.id),filename:report.filename},report.mime || 'application/octet-stream');
       }
       return json(404,{error:'Not found.'});
     } catch (error) { console.error(error); if (!res.headersSent) json(500,{error:'Unable to complete request. Please try again.'}); else res.end(); }

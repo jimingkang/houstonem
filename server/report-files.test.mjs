@@ -59,15 +59,37 @@ for (const backend of backends) test('the lab files reports in folders per clien
     const chinese = await (await upload(client, admin, ftir.id, [['光谱报告.pdf', '%PDF-1.4 c']])).json();
 
     // A whole local folder: subfolders are created (or reused) under the current folder.
-    const tree0 = await upload(client, admin, sem.id, [['a.pdf', '%PDF-1.4 x'], ['b.csv', '1,2'], ['c.png', 'png']], ['Run 1', 'Run 1/Data', 'batch 7']);
+    // Files next to subfolders land in the uploaded folder itself; lab data types and names without an extension are kept.
+    const tree0 = await upload(client, admin, sem.id, [['a.pdf', '%PDF-1.4 x'], ['b.csv', '1,2'], ['c.png', 'png'], ['Run 1/spectrum.SPX', 'spx'], ['README', 'notes']], ['Run 1', 'Run 1/Data', 'batch 7', 'Run 1', 'Run 1']);
     assert.equal(tree0.status, 201);
     const made = await tree0.json();
     assert.equal(made.folders, 2, 'Run 1 and Run 1/Data are new; "batch 7" reuses Batch 7');
     assert.equal(made.uploaded[2].folder_id, batch.id);
+    assert.deepEqual(made.uploaded.map(f => f.filename), ['a.pdf', 'b.csv', 'c.png', 'spectrum.spx', 'README']);
+    assert.equal(made.uploaded[3].folder_id, made.uploaded[0].folder_id, 'same level as the Data subfolder');
+    const spx = await get(`/api/admin/reports/${made.uploaded[3].id}/download`, admin);
+    assert.equal(await spx.text(), 'spx');
     assert.equal((await upload(client, admin, sem.id, [['x.pdf', '%PDF-']], ['../up'])).status, 400);
     for (const id of made.uploaded.map(f => f.id)) assert.equal((await post(`/api/admin/reports/${id}/delete`, admin, {})).status, 200, 'single files delete');
     const runs = (await (await get(`/api/admin/customers/${client}/files`, admin)).json()).folders.filter(f => f.name.startsWith('Run 1') || f.name === 'Data');
     for (const folder of runs.filter(f => f.name === 'Run 1')) assert.equal((await post(`/api/admin/folders/${folder.id}/delete`, admin, {})).status, 200);
+
+    // Large files are stored in pieces and come back whole, alone or in a .zip.
+    const big = Buffer.alloc(9 * 1024 * 1024 + 123, 7); big.write('%PDF-1.7', 0);
+    const bigUpload = await (await upload(client, admin, ftir.id, [['Big scan.pdf', big]])).json();
+    const bigId = bigUpload.uploaded[0].id;
+    assert.ok(Number((await db.prepare('SELECT count(*) AS n FROM report_chunks WHERE report_id=?').get(bigId)).n) >= 3);
+    assert.ok(Buffer.from(await (await get(`/api/admin/reports/${bigId}/download`, admin)).arrayBuffer()).equals(big));
+    assert.equal((await (await get(`/api/admin/customers/${client}/files`, admin)).json()).files.find(f => f.id === bigId).size, big.length);
+    const bigZip = Buffer.from(await (await get(`/api/admin/customers/${client}/folders/${ftir.id}/zip`, admin)).arrayBuffer());
+    assert.ok(bigZip.length > 1000 && bigZip.includes(Buffer.from('项目 FTIR/Big scan.pdf')));
+    assert.equal((await post(`/api/admin/reports/${bigId}/delete`, admin, {})).status, 200);
+    assert.equal(Number((await db.prepare('SELECT count(*) AS n FROM report_chunks WHERE report_id=?').get(bigId)).n), 0);
+    // One upload totals at most 500 MB, however many requests it takes.
+    const declared = new FormData(); declared.set('upload_total', String(501 * 1024 * 1024)); declared.append('files', new Blob(['%PDF-']), 'x.pdf');
+    assert.equal((await fetch(`${base}/api/admin/customers/${client}/files`, { method: 'POST', headers: { Cookie: admin }, body: declared })).status, 413);
+    const limits = (await (await get(`/api/admin/customers/${client}/files`, admin)).json()).limits;
+    assert.deepEqual(limits, { fileBytes: 100 * 1024 * 1024, uploadBytes: 500 * 1024 * 1024 });
 
     // Rename keeps the type, move checks the destination, folders cannot move into themselves.
     const tree = await (await get(`/api/admin/customers/${client}/files`, admin)).json();

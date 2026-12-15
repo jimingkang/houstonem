@@ -3,7 +3,7 @@ import { isDbEditorPath, serveDbEditor } from './db-editor.mjs';
 import { customerOrders, orderFiles, orderItems } from './orders.mjs';
 import { adminOrderFilesPath, sendInquiryFile, sendOrderFile, uploadOrderFiles } from './order-files.mjs';
 import { inquiryFiles } from './orders.mjs';
-import { adminReportFiles, adminZipPath, attachment, REPORT_COUNT_SQL, sendFolderZip } from './report-files.mjs';
+import { adminReportFiles, adminZipPath, REPORT_COUNT_SQL, sendFolderZip, sendReport } from './report-files.mjs';
 import { deleteFeedback, feedbackDeletePath, feedbackPublishPath, listFeedback, setFeedbackPublished } from './feedback.mjs';
 
 const PAGE_SIZE = 25;
@@ -50,10 +50,9 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
   const download = /^\/api\/admin\/reports\/(\d+)\/download$/.exec(url.pathname);
   if (download) {
     const id = Number(download[1]);
-    const report = Number.isSafeInteger(id) && await db.prepare('SELECT filename,content FROM reports WHERE id=? AND content IS NOT NULL').get(id);
+    const report = Number.isSafeInteger(id) && await db.prepare('SELECT id,filename FROM reports WHERE id=? AND content IS NOT NULL').get(id);
     if (!report) return json(404, { error: 'Report file not found.' });
-    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': attachment(report.filename) });
-    return res.end(Buffer.from(report.content));
+    return sendReport(res, db, { id: Number(report.id), filename: report.filename }, 'application/octet-stream');
   }
 
   if (await sendOrderFile(res, json, db, url.pathname, null)) return;

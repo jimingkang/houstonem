@@ -6,12 +6,12 @@ export interface ReportFolder { id: number; parent_id: number | null; name: stri
 export interface ReportFile { id: number; folder_id: number | null; title: string; status: string; issued_at: string | null; filename: string | null; mime: string | null; size: number | null }
 type Editing = { kind: 'folder' | 'file'; id: number; action: 'rename' | 'move' | 'delete' } | null;
 
-const ACCEPT = '.pdf,.jpg,.jpeg,.png,.gif,.webp,.tif,.tiff,.bmp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip';
-const MAX_FILE_MB = 25;
+const MB = 1024 * 1024;
 /** Files and bytes sent in one request; larger uploads go in several batches. */
 const BATCH_FILES = 10;
 const BATCH_BYTES = 60 * 1024 * 1024;
-const EXTENSIONS = new Set(ACCEPT.split(',').map(ext => ext.slice(1)));
+/** Programs and web pages are not accepted; every other file type is (the server checks the same list). */
+const BLOCKED = new Set(['exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'js', 'mjs', 'jar', 'sh', 'app', 'dmg', 'pkg', 'html', 'htm', 'xhtml', 'svg', 'php', 'lnk']);
 type Upload = { file: File; path: string };
 
 /**
@@ -35,9 +35,16 @@ type Upload = { file: File; path: string };
       @if (admin()) {
         <div class="actions">
           <button type="button" class="btn btn-outline" (click)="creating.set(!creating())" [disabled]="busy()">＋ New folder</button>
-          <label class="btn btn-primary upload" [class.disabled]="busy()">⤒ Upload files<input #picker type="file" multiple [accept]="accept" [disabled]="busy()" (change)="uploadFiles(picker.files); picker.value=''"></label>
-          <label class="btn btn-outline upload" [class.disabled]="busy()">⤒ Upload folder<input #folderPicker type="file" webkitdirectory multiple [disabled]="busy()" (change)="uploadFiles(folderPicker.files, true); folderPicker.value=''"></label>
-          <small>Files up to {{ maxFileMb }} MB each: PDF, images, Word, Excel, PowerPoint, CSV, TXT or ZIP. Upload a whole folder to keep its subfolders. </small>
+          <div class="upload-menu">
+            <button type="button" class="btn btn-primary" [attr.aria-expanded]="uploadMenu()" (click)="uploadMenu.set(!uploadMenu())" [disabled]="busy()">⤒ Upload ▾</button>
+            @if (uploadMenu()) {
+              <div class="menu" role="menu">
+                <label role="menuitem">Files…<input #picker type="file" multiple [disabled]="busy()" (change)="uploadMenu.set(false); uploadFiles(picker.files); picker.value=''"></label>
+                <label role="menuitem">A folder, with its subfolders…<input #folderPicker type="file" webkitdirectory multiple [disabled]="busy()" (change)="uploadMenu.set(false); uploadFiles(folderPicker.files, true); folderPicker.value=''"></label>
+              </div>
+            }
+          </div>
+          <small>Any report or data file up to {{ maxFileMb() }} MB (PDF, images, Office, CSV, ZIP, instrument data…), at most {{ maxUploadMb() }} MB per upload. Folders keep their subfolders.</small>
           <p class="dropzone" aria-hidden="true">{{ dragging() ? 'Drop to upload to ' + currentName() : 'Or drag files or folders here to upload them to ' + currentName() }}</p>
         </div>
         @if (creating()) {
@@ -109,7 +116,7 @@ type Upload = { file: File; path: string };
     .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;font-size:.9rem}.crumbs button{border:0;background:none;padding:.2rem 0;font:inherit;color:var(--primary);cursor:pointer;text-decoration:underline}.crumbs button[aria-current=page]{color:var(--ink);font-weight:600;text-decoration:none;cursor:default}.crumbs span{color:var(--muted)}
     .find{margin:0;min-width:12rem;max-width:18rem;flex:1}.find input{width:100%;padding:.5rem .6rem;border:1px solid var(--line);background:#fff;font:inherit;font-size:.82rem;color:var(--ink)}
     .actions{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.actions small{color:var(--muted);font-size:.75rem;flex-basis:100%}.actions .btn{font-size:.82rem}.dropzone{flex-basis:100%;margin:0;padding:.9rem;border:2px dashed var(--line);text-align:center;color:var(--muted);font-size:.82rem;background:#fafcfb}.dragging .dropzone{border-color:var(--primary);color:var(--primary);background:#eef7f7}
-    .upload{position:relative;overflow:hidden;cursor:pointer;margin:0}.upload input{position:absolute;inset:0;opacity:0;cursor:pointer}.upload.disabled{opacity:.6;pointer-events:none}
+    .upload-menu{position:relative}.menu{position:absolute;z-index:5;top:calc(100% + .25rem);left:0;min-width:16rem;background:#fff;border:1px solid var(--line);box-shadow:0 10px 30px #06343a1f;display:grid}.menu label{position:relative;overflow:hidden;display:block;margin:0;padding:.65rem .8rem;font-size:.82rem;font-weight:600;cursor:pointer;color:var(--ink)}.menu label:hover{background:#eef7f7}.menu input{position:absolute;inset:0;opacity:0;cursor:pointer}
     .inline{display:flex;align-items:flex-end;gap:.6rem;flex-wrap:wrap;padding:.6rem;background:#f6f9f6;border:1px solid var(--line)}.inline label{display:grid;gap:.2rem;font-size:.78rem;font-weight:600;margin:0;flex:1;min-width:14rem}.inline input,.inline select{width:100%;padding:.5rem;border:1px solid var(--line);background:#fff;font:inherit;color:var(--ink)}.inline .btn{font-size:.82rem}.confirm span{flex:1;min-width:14rem}
     .table-scroll{overflow:auto;border:1px solid var(--line)}table{border-collapse:collapse;width:100%;background:#fff;text-align:left}th{font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;background:#f4f7f7;color:var(--muted);font-weight:500;white-space:nowrap}td,th{padding:.6rem .75rem;border-bottom:1px solid var(--line);vertical-align:middle}td{overflow-wrap:anywhere}td:nth-child(2),td:nth-child(3){white-space:nowrap}td small{display:block;color:var(--muted);font-size:.72rem;margin:.15rem 0 0 2.1rem}
     .name{display:inline-flex;align-items:center;gap:.6rem;border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer;text-align:left}.name a{color:var(--primary);font-weight:600}.name strong{font-weight:600}
@@ -126,8 +133,9 @@ export class ReportBrowser {
   readonly mode = input<'admin' | 'client'>('client');
   readonly customerId = input<number | null>(null);
   protected readonly admin = computed(() => this.mode() === 'admin');
-  protected readonly accept = ACCEPT;
-  protected readonly maxFileMb = MAX_FILE_MB;
+  /** Limits the server reports: largest file and largest upload (one selection or drop). */
+  protected readonly maxFileMb = signal(100);
+  protected readonly maxUploadMb = signal(500);
 
   protected readonly allFolders = signal<ReportFolder[]>([]);
   protected readonly allFiles = signal<ReportFile[]>([]);
@@ -139,6 +147,7 @@ export class ReportBrowser {
   protected readonly notice = signal('');
   protected readonly creating = signal(false);
   protected readonly dragging = signal(false);
+  protected readonly uploadMenu = signal(false);
   protected readonly editing = signal<Editing>(null);
   protected folderName = '';
   protected newName = '';
@@ -181,6 +190,7 @@ export class ReportBrowser {
       const tree = await response.json();
       this.allFolders.set(tree.folders ?? []);
       this.allFiles.set(tree.files ?? []);
+      if (tree.limits) { this.maxFileMb.set(Math.floor(tree.limits.fileBytes / MB)); this.maxUploadMb.set(Math.floor(tree.limits.uploadBytes / MB)); }
       // The folder that was open may have been deleted.
       if (this.current() !== null && !this.allFolders().some(f => f.id === this.current())) this.current.set(null);
       this.error.set('');
@@ -279,12 +289,15 @@ export class ReportBrowser {
     const accepted = items.filter(({ file }) => {
       const ext = /\.([a-z0-9]{1,5})$/i.exec(file.name)?.[1].toLowerCase() ?? '';
       if (file.name.startsWith('.') || /^thumbs\.db$|^desktop\.ini$/i.test(file.name)) return false;
-      if (!EXTENSIONS.has(ext) || file.size < 1 || file.size > MAX_FILE_MB * 1024 * 1024) { skipped.push(file.name); return false; }
+      if (BLOCKED.has(ext) || file.size < 1 || file.size > this.maxFileMb() * MB) { skipped.push(file.name); return false; }
       return true;
     });
     this.error.set('');
     this.notice.set('');
-    if (!accepted.length) { this.error.set(skipped.length ? `No files uploaded. Not accepted (type, empty or over ${MAX_FILE_MB} MB): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}` : 'No files to upload.'); return; }
+    if (!accepted.length) { this.error.set(skipped.length ? `No files uploaded. Not accepted (type, empty or over ${this.maxFileMb()} MB): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}` : 'No files to upload.'); return; }
+    const total = accepted.reduce((sum, { file }) => sum + file.size, 0);
+    if (total > this.maxUploadMb() * MB) { this.error.set(`This upload is ${(total / MB).toFixed(0)} MB. One upload can total at most ${this.maxUploadMb()} MB: choose fewer files or a smaller folder and upload the rest separately.`); return; }
+    const uploadId = crypto.randomUUID?.() ?? String(Date.now()) + Math.random();
     const batches: Upload[][] = [];
     let batch: Upload[] = [], bytes = 0;
     for (const item of accepted) {
@@ -301,6 +314,8 @@ export class ReportBrowser {
         this.notice.set(`Uploading ${done + 1}–${done + group.length} of ${accepted.length} files…`);
         const body = new FormData();
         if (this.current() !== null) body.set('folder_id', String(this.current()));
+        body.set('upload_id', uploadId);
+        body.set('upload_total', String(total));
         for (const { file } of group) body.append('files', file, file.name);
         if (withFolders) for (const { path } of group) body.append('paths', path);
         const response = await fetch(`/api/admin/customers/${this.customerId()}/files`, { method: 'POST', body });
@@ -310,7 +325,7 @@ export class ReportBrowser {
         done += group.length;
       }
       this.notice.set(`${done} file${done === 1 ? '' : 's'} uploaded to ${where}${withFolders ? ', with their folders' : ''}. The client can download ${done === 1 ? 'it' : 'them'} in the Client Portal.`
-        + (skipped.length ? ` Skipped ${skipped.length} (type not accepted, empty or over ${MAX_FILE_MB} MB): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}` : ''));
+        + (skipped.length ? ` Skipped ${skipped.length} (type not accepted, empty or over ${this.maxFileMb()} MB): ${skipped.slice(0, 5).join(', ')}${skipped.length > 5 ? '…' : ''}` : ''));
     } catch (error) { this.notice.set(''); this.error.set(error instanceof Error ? error.message : 'Unable to upload the files.'); }
     finally { this.busy.set(false); await this.load(); }
   }

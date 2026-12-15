@@ -8,10 +8,11 @@ import { InputError, readBody } from './admin-actions.mjs';
 import { transaction } from './transactions.mjs';
 import { MAX_ZIP_BYTES, writeZip } from './zip.mjs';
 
-export const REPORT_FOLDER_POSTGRES_COLUMNS = 'ALTER TABLE reports ADD COLUMN IF NOT EXISTS folder_id INTEGER;';
+export const REPORT_FOLDER_POSTGRES_COLUMNS = 'ALTER TABLE reports ADD COLUMN IF NOT EXISTS folder_id INTEGER; ALTER TABLE reports ADD COLUMN IF NOT EXISTS size BIGINT;';
 export function initializeReportFoldersSqlite(db) {
   const columns = new Set(db.prepare('PRAGMA table_info(reports)').all().map(c => c.name));
   if (!columns.has('folder_id')) db.exec('ALTER TABLE reports ADD COLUMN folder_id INTEGER');
+  if (!columns.has('size')) db.exec('ALTER TABLE reports ADD COLUMN size INTEGER');
 }
 
 /** POST uploads (multipart) and GET the folder tree of one customer. */
@@ -19,10 +20,76 @@ export const reportFilesPath = /^\/api\/admin\/customers\/(\d{1,15})\/files$/;
 const foldersPath = /^\/api\/admin\/customers\/(\d{1,15})\/folders$/;
 const folderActionPath = /^\/api\/admin\/folders\/(\d{1,15})\/(rename|move|delete)$/;
 const fileActionPath = /^\/api\/admin\/reports\/(\d{1,15})\/(rename|move|delete)$/;
-export const MAX_REPORT_FILE = 25 * 1024 * 1024;
+const MB = 1024 * 1024;
+/** One upload (one selection or drop, sent in several requests) totals at most 500 MB. */
+export const MAX_UPLOAD_TOTAL = 500 * MB;
+/** Files are sent in requests of up to this size; a larger single file goes alone. */
+const REQUEST_BATCH = 64 * MB;
+/**
+ * The largest single file: REPORT_MAX_FILE_MB (default 100 MB). Files are stored in the database,
+ * so on MySQL it is also limited by max_allowed_packet (the driver sends a file as hex, twice its size).
+ */
+export function reportLimits() {
+  const fileBytes = (Number(process.env.REPORT_MAX_FILE_MB) > 0 ? Number(process.env.REPORT_MAX_FILE_MB) : 100) * MB;
+  return { fileBytes, uploadBytes: MAX_UPLOAD_TOTAL };
+}
+
+/**
+ * Report files are kept in the database. Large files are stored in pieces (report_chunks), each
+ * small enough for MySQL's max_allowed_packet (the driver sends binary data as hex, twice its size),
+ * so hosting with a small packet limit, such as GoDaddy, still takes files of any allowed size.
+ */
+const chunkBytes = db => Math.max(256 * 1024, Math.min(4 * MB, db.maxPacket ? Math.floor((db.maxPacket - 256 * 1024) / 2) : 4 * MB));
+
+/** Saves a new report (columns without content) and its file; returns the new id. */
+async function storeReport(db, values, content) {
+  const size = content.length, piece = chunkBytes(db);
+  return transaction(db, async tx => {
+    if (size <= piece) {
+      const { id } = await tx.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,issued_at,filename,mime,folder_id,content,size) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id').get(...values, content, size);
+      return Number(id);
+    }
+    // An empty content marks "has a file"; the bytes are in report_chunks.
+    const { id } = await tx.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,issued_at,filename,mime,folder_id,content,size) VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id').get(...values, Buffer.alloc(0), size);
+    for (let seq = 0; seq * piece < size; seq++) await tx.prepare('INSERT INTO report_chunks(report_id,seq,data) VALUES(?,?,?)').run(Number(id), seq, content.subarray(seq * piece, (seq + 1) * piece));
+    return Number(id);
+  });
+}
+
+async function chunkCount(db, id) {
+  return Number((await db.prepare('SELECT CAST(count(*) AS INTEGER) AS n FROM report_chunks WHERE report_id=?').get(id))?.n ?? 0);
+}
+
+/** The whole file of one report (for the .zip). */
+export async function reportContent(db, id) {
+  const pieces = await chunkCount(db, id);
+  if (!pieces) return Buffer.from((await db.prepare('SELECT content FROM reports WHERE id=?').get(id))?.content ?? Buffer.alloc(0));
+  const parts = [];
+  for (let seq = 0; seq < pieces; seq++) parts.push(Buffer.from((await db.prepare('SELECT data FROM report_chunks WHERE report_id=? AND seq=?').get(id, seq)).data));
+  return Buffer.concat(parts);
+}
+
+/** Sends one report file to the browser, piece by piece for large files. */
+export async function sendReport(res, db, report, contentType) {
+  res.writeHead(200, { 'Content-Type': contentType, 'Content-Disposition': attachment(report.filename) });
+  const pieces = await chunkCount(db, report.id);
+  if (!pieces) return res.end(Buffer.from(report.content ?? (await db.prepare('SELECT content FROM reports WHERE id=?').get(report.id))?.content ?? Buffer.alloc(0)));
+  for (let seq = 0; seq < pieces; seq++) {
+    const { data } = await db.prepare('SELECT data FROM report_chunks WHERE report_id=? AND seq=?').get(report.id, seq);
+    if (!res.write(Buffer.from(data))) await new Promise(resolve => { res.once('drain', resolve); res.once('close', resolve); });
+    if (res.destroyed) return;
+  }
+  res.end();
+}
+const sizeLabel = bytes => `${Math.round(bytes / MB)} MB`;
+// Bytes received per upload id, so one upload sent in many requests stays within 500 MB.
+const uploadTotals = new Map();
 const MAX_FILES_PER_UPLOAD = 20;
-const MAX_UPLOAD = 100 * 1024 * 1024;
 export const REPORT_EXTENSIONS = Object.keys(TYPES);
+// Lab data comes in many formats (.tif, .dm3, .spx, .emsa…): any file type is accepted except
+// programs and pages a browser could run. Unknown types download as application/octet-stream.
+export const BLOCKED_EXTENSIONS = new Set(['exe', 'msi', 'bat', 'cmd', 'com', 'scr', 'ps1', 'vbs', 'js', 'mjs', 'jar', 'sh', 'app', 'dmg', 'pkg', 'html', 'htm', 'xhtml', 'svg', 'php', 'lnk']);
+const mimeOf = extension => TYPES[extension] || 'application/octet-stream';
 
 /** Folder and file names: any language, without path separators or control characters. */
 function cleanName(value, label) {
@@ -57,7 +124,7 @@ export async function reportCount(db, customerId) {
 export async function reportTree(db, customerId, { client = false } = {}) {
   const folders = await db.prepare('SELECT id,parent_id,name,created_at FROM report_folders WHERE customer_id=? ORDER BY name,id').all(customerId);
   const files = await db.prepare(`SELECT id,folder_id,title,sample_id,analysis,status,issued_at,filename,mime,
-    LENGTH(content) AS size FROM reports WHERE customer_id=?${client ? " AND status='Ready' AND content IS NOT NULL" : ''} ORDER BY filename,id`).all(customerId);
+    COALESCE(size, LENGTH(content)) AS size FROM reports WHERE customer_id=?${client ? " AND status='Ready' AND content IS NOT NULL" : ''} ORDER BY filename,id`).all(customerId);
   return {
     folders: folders.map(f => ({ id: Number(f.id), parent_id: numberOrNull(f.parent_id), name: f.name, created_at: f.created_at })),
     files: files.map(f => ({ ...f, id: Number(f.id), folder_id: numberOrNull(f.folder_id), size: numberOrNull(f.size) })),
@@ -112,7 +179,7 @@ export async function adminReportFiles(req, json, db, path) {
     if (tree || createFolder) {
       const customerId = Number((tree || createFolder)[1]);
       if (!await db.prepare('SELECT 1 FROM customers WHERE id=?').get(customerId)) return json(404, { error: 'Customer not found.' });
-      if (tree && req.method === 'GET') return json(200, await reportTree(db, customerId));
+      if (tree && req.method === 'GET') return json(200, { ...await reportTree(db, customerId), limits: reportLimits() });
       if (req.method !== 'POST') return json(405, { error: 'Method not allowed.' });
       if (createFolder) {
         const body = await readJson(req);
@@ -157,6 +224,7 @@ export async function adminReportFiles(req, json, db, path) {
       // Delete: the folder, its subfolders and every file in them.
       const removed = await transaction(db, async tx => {
         let files = 0;
+        for (const folderId of subtree) await tx.prepare('DELETE FROM report_chunks WHERE report_id IN (SELECT id FROM reports WHERE folder_id=? AND customer_id=?)').run(folderId, customerId);
         for (const folderId of subtree) files += Number((await tx.prepare('DELETE FROM reports WHERE folder_id=? AND customer_id=?').run(folderId, customerId))?.changes ?? 0);
         for (const folderId of [...subtree].reverse()) await tx.prepare('DELETE FROM report_folders WHERE id=?').run(folderId);
         return files;
@@ -169,7 +237,10 @@ export async function adminReportFiles(req, json, db, path) {
     if (!file) return json(404, { error: 'File not found.' });
     const id = Number(file.id), customerId = Number(file.customer_id), folderId = numberOrNull(file.folder_id);
     if (action === 'delete') {
-      await db.prepare('DELETE FROM reports WHERE id=?').run(id);
+      await transaction(db, async tx => {
+        await tx.prepare('DELETE FROM report_chunks WHERE report_id=?').run(id);
+        await tx.prepare('DELETE FROM reports WHERE id=?').run(id);
+      });
       return json(200, { deleted: id });
     }
     if (action === 'rename') {
@@ -193,13 +264,25 @@ export async function adminReportFiles(req, json, db, path) {
 }
 
 async function upload(req, json, db, customerId) {
-  const bytes = await readBody(req, MAX_UPLOAD + 256 * 1024);
+  const { fileBytes, uploadBytes } = reportLimits();
+  const bytes = await readBody(req, Math.max(fileBytes, REQUEST_BATCH) + MB);
   let data;
   try { data = await new Response(bytes, { headers: { 'Content-Type': req.headers['content-type'] } }).formData(); }
   catch { return json(400, { error: 'Invalid upload.' }); }
   const folder = await folderOf(db, customerId, data.get('folder_id'));
   const files = data.getAll('files').filter(file => file instanceof File);
   if (!files.length) return json(400, { error: 'Choose at least one file.' });
+  const tooLargeUpload = `One upload can total at most ${sizeLabel(uploadBytes)}. Upload the rest separately.`;
+  if (Number(data.get('upload_total')) > uploadBytes) return json(413, { error: tooLargeUpload });
+  const uploadId = typeof data.get('upload_id') === 'string' ? String(data.get('upload_id')).slice(0, 64) : '';
+  if (uploadId) {
+    const now = Date.now();
+    for (const [key, entry] of uploadTotals) if (entry.until < now) uploadTotals.delete(key);
+    const entry = uploadTotals.get(uploadId) ?? { bytes: 0, until: now + 6 * 60 * 60 * 1000 };
+    entry.bytes += files.reduce((total, file) => total + file.size, 0);
+    uploadTotals.set(uploadId, entry);
+    if (entry.bytes > uploadBytes) return json(413, { error: tooLargeUpload });
+  }
   if (files.length > MAX_FILES_PER_UPLOAD) return json(400, { error: `Upload up to ${MAX_FILES_PER_UPLOAD} files at a time.` });
   // A folder upload sends, for each file, its subfolder inside the uploaded folder ("Project A/Images");
   // those folders are found or created under the current folder, keeping the structure.
@@ -216,14 +299,14 @@ async function upload(req, json, db, customerId) {
     // Browsers may send a folder upload's file name with its path ("Project/Images/a.png"); keep the last part.
     const baseName = file.name.split(/[\\/]/).pop() || file.name;
     const extension = extensionOf(baseName);
-    if (!TYPES[extension]) return json(400, { error: `${baseName}: this file type is not accepted.` });
+    if (BLOCKED_EXTENSIONS.has(extension)) return json(400, { error: `${baseName}: this file type is not accepted.` });
     if (file.size < 1) return json(400, { error: `${baseName} is empty.` });
-    if (file.size > MAX_REPORT_FILE) return json(413, { error: `${baseName} is larger than 25 MB.` });
+    if (file.size > fileBytes) return json(413, { error: `${baseName} is larger than ${sizeLabel(fileBytes)}, the largest file this site accepts.` });
     const content = Buffer.from(await file.arrayBuffer());
     if (extension === 'pdf' && content.subarray(0, 5).toString() !== '%PDF-') return json(400, { error: `${baseName} is not a PDF file.` });
     // Long names are shortened, keeping the extension.
-    const stem = baseName.slice(0, baseName.length - extension.length - 1).slice(0, 140);
-    contents.push({ name: cleanName(`${stem}.${extension}`, 'a file name'), extension, content, parts: segments[index] ?? [] });
+    const stem = (extension ? baseName.slice(0, baseName.length - extension.length - 1) : baseName).slice(0, 140);
+    contents.push({ name: cleanName(extension ? `${stem}.${extension}` : stem, 'a file name'), extension, content, parts: segments[index] ?? [] });
   }
   const today = new Date().toISOString().slice(0, 10);
   const uploaded = [];
@@ -241,8 +324,7 @@ async function upload(req, json, db, customerId) {
       }
     }
     const filename = await freeFileName(db, customerId, target?.id ?? null, name);
-    const { id } = await db.prepare('INSERT INTO reports(customer_id,title,sample_id,analysis,status,issued_at,filename,mime,content,folder_id) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id')
-      .get(customerId, stemOf(filename), target?.name ?? '', '', 'Ready', today, filename, TYPES[extension], content, target?.id ?? null);
+    const id = await storeReport(db, [customerId, stemOf(filename), target?.name ?? '', '', 'Ready', today, filename, mimeOf(extension), target?.id ?? null], content);
     uploaded.push({ id: Number(id), filename, folder_id: target?.id ?? null });
   }
   return json(201, { uploaded, folders });
@@ -272,7 +354,7 @@ export async function sendFolderZip(res, json, db, customerId, rawFolderId, { cl
       queue.push(folder.id);
     }
   }
-  const files = (await db.prepare(`SELECT id,folder_id,filename,LENGTH(content) AS size FROM reports WHERE customer_id=? AND content IS NOT NULL${client ? " AND status='Ready'" : ''} ORDER BY filename,id`).all(customerId))
+  const files = (await db.prepare(`SELECT id,folder_id,filename,COALESCE(size, LENGTH(content)) AS size FROM reports WHERE customer_id=? AND content IS NOT NULL${client ? " AND status='Ready'" : ''} ORDER BY filename,id`).all(customerId))
     .map(f => ({ id: Number(f.id), folder_id: numberOrNull(f.folder_id), filename: f.filename || `report-${f.id}`, size: Number(f.size) }))
     .filter(f => paths.has(f.folder_id));
   if (files.length > 60000 || files.reduce((total, f) => total + f.size, 0) > MAX_ZIP_BYTES) return json(413, { error: 'This folder is too large to download as one .zip. Download its subfolders separately.' });
@@ -293,8 +375,7 @@ export async function sendFolderZip(res, json, db, customerId, rawFolderId, { cl
     const entry = entries[index++];
     if (!entry) return null;
     if (entry.dir) return { name: unique(entry.dir) };
-    const row = await db.prepare('SELECT content FROM reports WHERE id=? AND customer_id=?').get(entry.id, customerId);
-    return { name: unique(paths.get(entry.folder_id) + entry.filename), content: row?.content ? Buffer.from(row.content) : Buffer.alloc(0) };
+    return { name: unique(paths.get(entry.folder_id) + entry.filename), content: await reportContent(db, entry.id) };
   });
   res.end();
 }

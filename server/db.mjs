@@ -9,7 +9,8 @@ export const PORTAL_SCHEMA = `    CREATE TABLE IF NOT EXISTS customers(id INTEGE
     CREATE TABLE IF NOT EXISTS administrators(customer_id INTEGER PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS subscriptions(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), service TEXT NOT NULL, plan TEXT NOT NULL, status TEXT NOT NULL, renewal_date TEXT);
-    CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), title TEXT NOT NULL, sample_id TEXT NOT NULL, analysis TEXT NOT NULL, status TEXT NOT NULL, issued_at TEXT, filename TEXT, mime TEXT, content BLOB, folder_id INTEGER);
+    CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), title TEXT NOT NULL, sample_id TEXT NOT NULL, analysis TEXT NOT NULL, status TEXT NOT NULL, issued_at TEXT, filename TEXT, mime TEXT, content BLOB, folder_id INTEGER, size INTEGER);
+    CREATE TABLE IF NOT EXISTS report_chunks(report_id INTEGER NOT NULL, seq INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY(report_id,seq));
     CREATE TABLE IF NOT EXISTS report_folders(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), parent_id INTEGER, name TEXT NOT NULL, created_at TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS report_folders_customer ON report_folders(customer_id);
     CREATE INDEX IF NOT EXISTS reports_customer ON reports(customer_id);
