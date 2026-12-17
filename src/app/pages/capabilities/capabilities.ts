@@ -1,7 +1,7 @@
 import { Component, afterNextRender, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CAPABILITY_CATEGORIES } from '../../data/capabilities';
+import { CAPABILITY_CATEGORIES, CAPABILITY_GROUP_LIST } from '../../data/capabilities';
 import { CAPABILITY_DETAILS } from '../../data/capability-details';
 import { CAPABILITY_SOURCES, CATEGORY_OVERVIEWS } from '../../data/capability-sources';
 import { CtaBand } from '../../shared/cta-band';
@@ -30,14 +30,24 @@ import { CtaBand } from '../../shared/cta-band';
       <nav class="toc" aria-label="Capability categories">
         <p class="mono">CATEGORIES</p>
         <ol>
-          @for (c of filtered(); track c.slug) {
-            <li><a [href]="'/capabilities#' + c.slug" (click)="jump($event, c.slug)">{{ c.name }} <span>{{ c.items.length }}</span></a></li>
+          @for (c of filtered(); track c.slug; let i = $index) {
+            @if (startsGroup(i)) { <li class="toc-group"><a [href]="'/capabilities#' + c.group" (click)="jump($event, c.group!)">{{ groupName(c.group) }}</a></li> }
+            <li [class.in-group]="c.group"><a [href]="'/capabilities#' + c.slug" (click)="jump($event, c.slug)">{{ c.name }} <span>{{ c.items.length }}</span></a></li>
           }
         </ol>
       </nav>
 
       <div class="groups">
-        @for (c of filtered(); track c.slug) {
+        @for (c of filtered(); track c.slug; let i = $index) {
+          @if (startsGroup(i)) {
+            <section class="group-head" [id]="c.group">
+              <h2>{{ groupName(c.group) }}</h2>
+              @if (overviews[c.group!]) {
+                <p>{{ overviews[c.group!].summary }}</p>
+                <a class="overview-link" [routerLink]="['/capabilities', c.group]">Read the {{ groupName(c.group).toLowerCase() }} overview →</a>
+              }
+            </section>
+          }
           <section class="group" [id]="c.slug" [attr.aria-labelledby]="c.slug + '-title'">
             <header>
               <h2 [id]="c.slug + '-title'">{{ c.name }}</h2>
@@ -92,6 +102,9 @@ import { CtaBand } from '../../shared/cta-band';
     .group header p{margin:0;color:var(--muted);max-width:70ch}
     .group header .note{font-style:italic;font-size:.9rem}
     .cards{list-style:none;margin:0;padding:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,16.5rem),1fr))}
+    .group-head{display:flex;flex-direction:column;gap:.5rem;padding:1.2rem 0 .2rem;border-top:3px solid var(--primary);scroll-margin-top:6rem}
+    .group-head h2{font-size:1.6rem}.group-head p{margin:0;color:var(--muted);max-width:60rem}
+    .toc .toc-group a{font-weight:600;margin-top:.6rem}.toc .in-group a{padding-left:1.4rem}
     .card-item{position:relative;display:flex;flex-direction:column;gap:.45rem;padding:1.1rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);transition:border-color 150ms ease}
     .card-item:hover{border-color:var(--primary)}
     .short{font-size:.7rem;text-transform:uppercase;color:var(--primary)}
@@ -111,6 +124,13 @@ export class CapabilitiesPage {
   protected readonly categories = CAPABILITY_CATEGORIES;
   protected readonly details: Record<string, unknown> = { ...CAPABILITY_DETAILS, ...CAPABILITY_SOURCES };
   protected readonly overviews = CATEGORY_OVERVIEWS;
+  protected startsGroup(i: number) {
+    const list = this.filtered();
+    return !!list[i].group && (i === 0 || list[i - 1].group !== list[i].group);
+  }
+  protected groupName(slug?: string) {
+    return CAPABILITY_GROUP_LIST.find((g) => g.slug === slug)?.name ?? '';
+  }
   protected readonly total = CAPABILITY_CATEGORIES.reduce((n, c) => n + c.items.length, 0);
   protected readonly query = signal('');
   protected readonly filtered = computed(() => {

@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CONTACT, NAV } from '../data/site.data';
 import { BrandMark } from '../shared/brand-mark';
-import { CAPABILITY_CATEGORIES } from '../data/capabilities';
+import { CAPABILITY_CATEGORIES, CAPABILITY_GROUP_LIST } from '../data/capabilities';
 
 @Component({
   selector: 'app-site-footer',
@@ -173,6 +173,10 @@ import { CAPABILITY_CATEGORIES } from '../data/capabilities';
 export class SiteFooter {
   protected readonly contact = CONTACT;
   protected readonly nav = NAV;
-  protected readonly capabilities = CAPABILITY_CATEGORIES;
+  /** Top-level categories, with each group (e.g. Frontier materials) listed once in place of its categories. */
+  protected readonly capabilities = CAPABILITY_CATEGORIES.flatMap((c, i, all) =>
+    !c.group ? [{ slug: c.slug, name: c.name }]
+      : all.findIndex((x) => x.group === c.group) === i ? CAPABILITY_GROUP_LIST.filter((g) => g.slug === c.group).map((g) => ({ slug: g.slug, name: g.name })) : [],
+  );
   protected readonly year = new Date().getFullYear();
 }

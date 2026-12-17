@@ -28,11 +28,25 @@ export function createStaticHandler(directory = resolve('dist/houston-em'), { no
       file = index; stat = statSync(index);
     }
     const hashed = /-[A-Za-z0-9_-]{8,}\.(js|css)$/.test(file);
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': types[extname(file).toLowerCase()] || 'application/octet-stream',
-      'Content-Length': stat.size,
       'Cache-Control': noCache || file === index ? 'no-cache' : hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
-    });
+      'Accept-Ranges': 'bytes',
+    };
+    // Byte ranges, so videos can seek (Safari will not play a video without them).
+    const range = file !== index && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      let start = range[1] ? Number(range[1]) : Math.max(0, stat.size - Number(range[2]));
+      let end = range[1] && range[2] ? Math.min(Number(range[2]), stat.size - 1) : stat.size - 1;
+      if (start > end || start >= stat.size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` });
+        return res.end();
+      }
+      res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Content-Length': end - start + 1 });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': stat.size });
     if (req.method === 'HEAD') return res.end();
     createReadStream(file).pipe(res);
   };

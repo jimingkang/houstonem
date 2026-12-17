@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
-import { ALL_CAPABILITIES, CAPABILITY_CATEGORIES, CAPABILITY_VOICE, Capability, CapabilityCategory } from '../../data/capabilities';
+import { ALL_CAPABILITIES, CAPABILITY_CATEGORIES, CAPABILITY_GROUP_LIST, CAPABILITY_VOICE, Capability, CapabilityCategory } from '../../data/capabilities';
 import { CAPABILITY_SOURCES, CATEGORY_OVERVIEWS } from '../../data/capability-sources';
 import { CapabilityRich, RichPage } from './capability-rich';
 import { CUSTOMER_VOICE } from '../../data/customer-voice';
@@ -231,6 +231,13 @@ export class CapabilityDetailPage {
     const slug = this.slug();
     const item = ALL_CAPABILITIES.find((c) => c.slug === slug);
     if (item) return item;
+    // A group slug (e.g. frontier-materials) shows the group's overview; its categories are the related pages.
+    const group = CAPABILITY_GROUP_LIST.find((g) => g.slug === slug);
+    if (group && CATEGORY_OVERVIEWS[slug]) {
+      const items = group.categories.map((c) => ({ slug: c.slug, short: 'Overview', name: c.name, summary: c.description }));
+      return { slug, short: 'Overview', name: group.name, summary: CATEGORY_OVERVIEWS[slug].summary,
+        category: { slug, name: group.name, description: '', items } };
+    }
     // A category slug shows that category's overview page.
     const category = CAPABILITY_CATEGORIES.find((c) => c.slug === slug);
     const overview = CATEGORY_OVERVIEWS[slug];

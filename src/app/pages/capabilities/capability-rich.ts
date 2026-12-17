@@ -29,7 +29,7 @@ export interface RichPage {
       <nav class="on-page" aria-label="On this page">
         <p class="mono">ON THIS PAGE</p>
         <ol>
-          @if (hasIntro()) { <li><a [href]="base() + '#overview'">Overview</a></li> }
+          @if (hasIntro()) { <li><a [href]="base() + '#overview'">{{ introLabel() }}</a></li> }
           @for (s of page().sections; track s.id) {
             <li><a [href]="base() + '#' + s.id">{{ s.nav }}</a></li>
           }
@@ -132,6 +132,7 @@ export class CapabilityRich {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly router = inject(Router);
 
+  protected readonly introLabel = computed(() => (this.page().sections.some((s) => s.nav.trim().toLowerCase() === 'overview') ? 'At a glance' : 'Overview'));
   protected readonly hasIntro = computed(() => !!(this.page().facts || this.page().figure || this.page().heroExtra));
   protected readonly sections = computed(() =>
     this.page().sections.map((s) => ({ ...s, html: this.trust(s.html) })),

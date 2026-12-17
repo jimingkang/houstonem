@@ -1,11 +1,12 @@
-import { CAPABILITY_SOURCES } from './capability-sources';
+import { CapabilityGroup, CAPABILITY_GROUPS, CAPABILITY_INDEX, CAPABILITY_SOURCES, CATEGORY_OVERVIEWS } from './capability-sources';
 /**
  * The Capabilities catalog: every technique HEM offers, grouped by category.
  *
  * Each technique gets its own page at /capabilities/<slug>. Techniques with a
  * `detail` entry in capability-details.ts get the full write-up (intro, standards,
  * sample types, materials, HEM equipment, case examples); the rest show their
- * summary until their write-up is added.
+ * summary until their write-up is added. The categories, their order, item names and
+ * pages come from the HEM capabilities folder via scripts/capabilities-import.py.
  *
  * `partner: true` marks a service HEM provides through a partner laboratory.
  * `service` links a technique to the matching page in the Services catalog.
@@ -27,220 +28,348 @@ export interface CapabilityCategory {
   slug: string;
   name: string;
   /** Shown under the category name, e.g. the material classes covered. */
+  /** Set when the category belongs to a group such as Frontier materials. */
+  group?: string;
   note?: string;
   description: string;
   items: Capability[];
 }
 
-export const CAPABILITY_CATEGORIES: CapabilityCategory[] = [
-  {
-    slug: 'microscopy-microanalysis',
-    name: 'Microscopy and microanalysis',
-    description: 'Seeing structure from the millimeter to the atomic scale, and measuring the chemistry of what you see.',
-    items: [
-      { slug: 'sem', short: 'SEM', name: 'SEM: high vacuum, low vacuum, ESEM and ColorSEM', service: 'sem',
-        summary: 'High-resolution, large depth-of-field imaging of surfaces, fractures, particles and cross-sections, from tens to hundreds of thousands of times magnification.' },
-      { slug: 'eds', short: 'EDS', name: 'EDS: spot, area, line scan and elemental mapping', service: 'eds',
-        summary: 'Elemental identification, semi-quantitative composition and color element maps from the X-rays generated in the SEM.' },
-      { slug: 'sputter-coating', short: 'Sputter coating', name: 'Sample preparation: sputter coating', service: 'gold-sputtering',
-        summary: 'Thin conductive gold or gold-palladium films that stop non-conductive specimens from charging when they must be imaged in high vacuum.' },
-      { slug: 'tem-hrtem', short: 'FIB-SEM / TEM', name: 'FIB-SEM, STEM and TEM/HRTEM',
-        summary: 'Transmission imaging and electron diffraction of thin foils and nanoparticles, down to lattice fringes and atomic columns.' },
-      { slug: 'ebsd', short: 'EBSD', name: 'EBSD',
-        summary: 'Crystal orientation, grain size, texture, phase and strain maps from diffraction patterns collected point by point in the SEM.' },
-      { slug: 'afm', short: 'AFM', partner: true, name: 'AFM',
-        summary: 'Three-dimensional surface topography and roughness at nanometer vertical resolution, with mechanical and electrical property modes.' },
-      { slug: 'optical-3d-microscopy', short: 'Optical / 3D', name: 'Optical and 3D optical microscopy',
-        summary: 'Stereo, compound and digital microscopy for documentation, inspection and 3D surface measurement before electron microscopy.' },
-      { slug: 'fluorescence-microscopy', short: 'Fluorescence', name: 'Fluorescence microscopy',
-        summary: 'Imaging of fluorescent stains, labels and naturally fluorescent materials, used for coatings, biological residues and organic contaminants.' },
-      { slug: 'confocal-microscopy', short: 'Confocal', name: 'Confocal microscopy',
-        summary: 'Optical sectioning with a pinhole-filtered laser to build sharp 3D images and height maps of surfaces and translucent materials.' },
-    ],
+/** Card label, Services link and partner flag for each capability (names and order come from site.js). */
+const ITEM_META: Record<string, { short: string; service?: string; partner?: boolean }> = {
+  "sem": {
+    "short": "SEM",
+    "service": "sem"
   },
-  {
-    slug: 'molecular-spectroscopy',
-    name: 'Molecular spectroscopy',
-    description: 'Identifying compounds, functional groups and surface chemistry: the organic and chemical-state answers that elemental analysis cannot give.',
-    items: [
-      { slug: 'ftir', short: 'FTIR', name: 'FTIR, ATR, micro-FTIR and IR microscopy', service: 'micro-ftir',
-        summary: 'Identification of polymers, organics, residues and contaminants from their infrared absorption spectrum, down to particles and fibers tens of micrometers across.' },
-      { slug: 'raman', short: 'Raman', name: 'Raman spectroscopy and microscopy',
-        summary: 'Molecular and crystal-structure identification from inelastically scattered laser light, at micrometer spatial resolution and often through glass or packaging.' },
-      { slug: 'nmr', short: 'NMR', name: 'NMR: identification and quantification',
-        summary: 'Molecular structure, composition and purity of organic and inorganic compounds from nuclear magnetic resonance spectra, with quantitative NMR against a single internal standard.' },
-      { slug: 'xps', short: 'XPS / ESCA', name: 'XPS / ESCA surface analysis',
-        summary: 'Elemental composition and chemical state of the top few nanometers of a surface, with depth profiling for thin films and contamination.' },
-      { slug: 'fluorescence-spectrometry', short: 'Fluorescence', name: 'Fluorescence spectrometry',
-        summary: 'Excitation and emission spectra for trace organics, aromatic compounds, oils and fluorescent tracers in solution or on surfaces.' },
-    ],
+  "eds": {
+    "short": "EDS",
+    "service": "eds"
   },
-  {
-    slug: 'xray-optical-scanning',
-    name: 'X-ray and optical scanning',
-    description: 'Crystal structure, elemental screening and non-destructive views inside parts and assemblies.',
-    items: [
-      { slug: 'xrd', short: 'XRD', name: 'XRD: powder, micro, thin-film and single-crystal', service: 'xrd',
-        summary: 'Identification and quantification of crystalline phases, crystallite size, residual stress and texture from X-ray diffraction patterns.' },
-      { slug: 'saxs', short: 'SAXS', name: 'Small-angle X-ray scattering',
-        summary: 'Size, shape and spacing of nanoscale structures, from 1 to about 100 nm, in particles, pores, polymers and colloids.' },
-      { slug: 'xrf', short: 'XRF', name: 'XRF: ED, WD, handheld and micro-XRF',
-        summary: 'Fast, non-destructive elemental analysis of solids, powders and liquids, from alloy sorting to coating thickness and trace screening.' },
-      { slug: 'xray-radiography', short: 'Radiography', name: 'X-ray radiography',
-        summary: 'Two-dimensional X-ray images that reveal voids, inclusions, wire breaks, misassembly and hidden damage without cutting the part.' },
-      { slug: 'ct-microct', short: 'CT / µCT', name: 'CT and micro-CT',
-        summary: 'Three-dimensional X-ray tomography of internal structure: porosity, cracks, fiber orientation and dimensional checks at micrometer voxel size.' },
-      { slug: 'blue-light-3d-scanning', short: '3D scanning', name: 'Blue-light 3D scanning',
-        summary: 'Structured-light surface scanning for dimensional inspection, wear and deformation measurement, and comparison against CAD.' },
-    ],
+  "sputter-coating": {
+    "short": "Sputter coating",
+    "service": "gold-sputtering"
   },
-  {
-    slug: 'chromatography-mass-spectrometry',
-    name: 'Chromatography and mass spectrometry',
-    description: 'Separating mixtures and identifying their components, from volatile organics to polymers, additives and regulated substances.',
-    items: [
-      { slug: 'gc-ms', short: 'GC-MS', name: 'GC-MS',
-        summary: 'Separation and identification of volatile and semi-volatile organics: solvents, residual monomers, additives, odors and contaminants.' },
-      { slug: 'pyrolysis-gc-ms', short: 'Py-GC-MS', name: 'Pyrolysis GC-MS',
-        summary: 'Identification of polymers, rubbers, resins and their additives by thermally breaking them into characteristic fragments.' },
-      { slug: 'hplc', short: 'HPLC', name: 'HPLC',
-        summary: 'Separation and quantification of non-volatile compounds such as additives, antioxidants, plasticizers and active ingredients.' },
-      { slug: 'lc-ms', short: 'LC-MS', name: 'LC-MS',
-        summary: 'Identification and trace quantification of polar, thermally fragile and high-molecular-weight compounds.' },
-      { slug: 'gpc', short: 'GPC', name: 'GPC',
-        summary: 'Molecular weight averages and distribution of polymers, for quality control, degradation and lot-to-lot comparison.' },
-      { slug: 'ht-gpc', short: 'HT-GPC', name: 'High-temperature GPC',
-        summary: 'Molecular weight distribution of polyolefins such as polyethylene and polypropylene, which dissolve only at elevated temperature.' },
-      { slug: 'maldi-tof', short: 'MALDI-TOF', name: 'MALDI-TOF MS and MALDI imaging',
-        summary: 'Mass spectra of polymers, peptides and large molecules, and spatial maps of where compounds sit on a surface or section.' },
-      { slug: 'rohs-reach', short: 'RoHS / REACH', name: 'RoHS and REACH', partner: true,
-        summary: 'Screening and confirmation of restricted substances in electrical, electronic and consumer products.' },
-      { slug: 'pfas', short: 'PFAS', name: 'PFAS', partner: true,
-        summary: 'Measurement of per- and polyfluoroalkyl substances in materials, products, water and environmental samples.' },
-      { slug: 'tof-sims', short: 'TOF-SIMS', name: 'TOF-SIMS',
-        summary: 'Molecular and elemental surface analysis of the outermost nanometers, with imaging, for thin contamination and adhesion failures.' },
-      { slug: 'gd-ms', short: 'GD-MS', name: 'GD-MS',
-        summary: 'Trace and ultra-trace impurity analysis of high-purity metals, alloys and semiconductors directly from the solid.' },
-    ],
+  "tem-hrtem": {
+    "short": "FIB-SEM / TEM"
   },
-  {
-    slug: 'metallurgical-mechanical',
-    name: 'Metallurgical and mechanical testing',
-    description: 'Preparing, examining and testing metals: the microstructure behind the properties, and the properties themselves.',
-    items: [
-      { slug: 'metallography', short: 'Metallography', name: 'Sample preparation and metallography', service: 'metallography',
-        summary: 'Sectioning, mounting, grinding, polishing and etching to reveal grain structure, phases, inclusions, coatings and cracks.' },
-      { slug: 'hardness-metals', short: 'Hardness', name: 'Hardness of metals: Vickers, Knoop, Rockwell', service: 'microhardness',
-        summary: 'Macro and micro hardness of bulk metals, individual phases, coatings, case depth and weld zones.' },
-      { slug: 'charpy', short: 'Charpy', name: 'Charpy impact testing',
-        summary: 'Impact toughness of notched specimens, including ductile-to-brittle transition curves for steels and welds.' },
-      { slug: 'tensile-metals', short: 'Tensile', name: 'Tensile testing of metals, alloys and sheet',
-        summary: 'Yield strength, tensile strength, elongation and reduction of area for qualification, verification and failure investigations.' },
-      { slug: 'microbiological-mic', short: 'MIC / DNA', name: 'Microbiological testing, MIC and DNA', partner: true,
-        summary: 'Detection and identification of microorganisms involved in microbiologically influenced corrosion, including DNA-based methods.' },
-    ],
+  "ebsd": {
+    "short": "EBSD"
   },
-  {
-    slug: 'elemental-analysis',
-    name: 'Elemental and inorganic analysis',
-    description: 'Bulk composition, from major alloying elements to trace impurities, in solids, liquids and gases.',
-    items: [
-      { slug: 'icp-oes', short: 'ICP-OES', name: 'ICP-OES',
-        summary: 'Simultaneous quantification of major, minor and trace elements in digested solids and liquids.' },
-      { slug: 'icp-ms', short: 'ICP-MS', name: 'ICP-MS',
-        summary: 'Trace and ultra-trace elemental analysis, down to parts-per-trillion levels, with isotope information.' },
-      { slug: 'ion-chromatography', short: 'IC', name: 'Ion chromatography',
-        summary: 'Anions and cations such as chloride, sulfate, nitrate, fluoride and ammonium in waters, extracts and residues.' },
-      { slug: 'chons-leco', short: 'CHONS', name: 'CHONS combustion analysis',
-        summary: 'Carbon, hydrogen, oxygen, nitrogen and sulfur by combustion or inert-gas fusion, for metals, ceramics, fuels and organics.' },
-      { slug: 'toc', short: 'TOC', name: 'TOC',
-        summary: 'Organic carbon in waters, solids and cleaning-validation samples.' },
-      { slug: 'spark-oes', short: 'Spark OES', name: 'Spark OES',
-        summary: 'Fast, accurate bulk chemistry of metals and alloys for grade verification and positive material identification.' },
-      { slug: 'libs', short: 'LIBS', name: 'LIBS',
-        summary: 'Rapid elemental analysis with a focused laser pulse, including light elements, with little or no preparation.' },
-      { slug: 'aas', short: 'AAS', name: 'Flame AAS and GFAAS',
-        summary: 'Element-by-element quantification by atomic absorption, from percent levels (flame) down to trace levels (graphite furnace).' },
-      { slug: 'deposits', short: 'Deposits', name: 'Deposits, scale and water chemistry',
-        summary: 'Identification of scale, deposits and corrosion products, and the water chemistry behind them.' },
-    ],
+  "afm": {
+    "short": "AFM",
+    "partner": true
   },
-  {
-    slug: 'thermal-physical-chemistry',
-    name: 'Thermal and physical chemistry',
-    description: 'How materials respond to heat, and how much surface and pore space they have.',
-    items: [
-      { slug: 'tga', short: 'TGA', name: 'TGA',
-        summary: 'Mass change with temperature: moisture, volatiles, polymer and filler content, ash and thermal stability.' },
-      { slug: 'tga-ms', short: 'TGA-MS', name: 'TGA-MS',
-        summary: 'Identification of the gases released at each mass-loss step during heating.' },
-      { slug: 'dsc', short: 'DSC', name: 'DSC',
-        summary: 'Glass transition, melting, crystallization and cure behavior of polymers, and phase changes in other materials.' },
-      { slug: 'bet', short: 'BET', name: 'BET surface area',
-        summary: 'Specific surface area and pore size from gas adsorption, for powders, catalysts and porous materials.' },
-      { slug: 'mercury-porosimetry', short: 'Hg porosimetry', name: 'Mercury porosimetry',
-        summary: 'Pore size distribution, total porosity and bulk density over a wide range of pore sizes, for rocks, ceramics and catalysts.' },
-    ],
+  "optical-3d-microscopy": {
+    "short": "Optical / 3D"
   },
-  {
-    slug: 'particle-phase-analysis',
-    name: 'Particle and phase analysis',
-    description: 'Size, shape, composition and phase of particles and powders, measured particle by particle or as a distribution.',
-    items: [
-      { slug: 'phase-analysis', short: 'Phase analysis', name: 'Phase analysis', service: 'microstructural-analysis',
-        summary: 'Identification and area fraction of phases by BSE contrast, EDS chemistry and image analysis on polished sections.' },
-      { slug: 'sem-image-psd', short: 'SEM PSD', name: 'Size and shape distribution by SEM image analysis', service: 'particle-analysis',
-        summary: 'Particle size and shape distributions measured from SEM images, down to submicrometer particles.' },
-      { slug: 'sem-eds-particle', short: 'SEM-EDS particles', name: 'Particle size, morphology and chemistry by SEM-EDS', service: 'particle-analysis',
-        summary: 'Automated particle analysis that sizes each particle and classifies it by EDS chemistry, for contaminants, inclusions and wear debris.' },
-      { slug: 'laser-psd', short: 'Laser PSD', name: 'Laser diffraction PSD',
-        summary: 'Volume-based particle size distributions by laser diffraction, for dry powders and liquid dispersions.' },
-      { slug: 'static-image-laser', short: 'Static imaging', name: 'Static image analysis by laser microscopy',
-        summary: 'Size and shape of particles dispersed on a slide, measured from high-resolution optical images.' },
-      { slug: 'dynamic-image-laser', short: 'Dynamic imaging', name: 'Dynamic image analysis',
-        summary: 'Size and shape of thousands of particles imaged as they flow past the camera, for fast, statistically robust distributions.' },
-    ],
+  "fluorescence-microscopy": {
+    "short": "Fluorescence"
   },
-  {
-    slug: 'polymers-composites',
-    name: 'Polymers and composites',
-    note: 'Thermoplastics, thermosets, resins, elastomers and rubber, laminates and fiber-reinforced plastics',
-    description: 'Mechanical and thermomechanical properties of polymer and composite materials.',
-    items: [
-      { slug: 'shore-hardness', short: 'Shore hardness', name: 'Shore hardness (A, B, C, D)',
-        summary: 'Durometer hardness of rubbers, elastomers and plastics, for incoming inspection, aging and comparison with specification.' },
-      { slug: 'polymer-mechanical', short: 'Mechanical', name: 'Mechanical properties of polymers and composites',
-        summary: 'Tensile, flexural, compression and related properties of plastics, elastomers and laminates.' },
-      { slug: 'dma', short: 'DMA', name: 'DMA',
-        summary: 'Stiffness and damping versus temperature and frequency, giving glass transition and the service temperature window.' },
-    ],
+  "confocal-microscopy": {
+    "short": "Confocal"
   },
-  {
-    slug: 'failure-reliability-quality',
-    name: 'Failure, reliability and quality analysis',
-    description: 'Combining techniques to answer the question behind the sample: why it failed, where a contaminant came from, and whether it meets specification.',
-    items: [
-      { slug: 'metallurgical-failure-analysis', short: 'Metallurgical FA', name: 'Metallurgical failure analysis', service: 'failure-analysis',
-        summary: 'Root cause of fractures, cracks, leaks and wear in metal parts, from fractography, metallography, chemistry and hardness.' },
-      { slug: 'polymer-failure-analysis', short: 'Polymer FA', name: 'Polymer and composite failure analysis',
-        summary: 'Root cause of cracking, embrittlement, delamination and discoloration in plastics, elastomers and composites.' },
-      { slug: 'corrosion-analysis', short: 'Corrosion', name: 'Corrosion analysis', service: 'corrosion',
-        summary: 'Corrosion form, products and mechanism, so the cause can be named and the fix targeted.' },
-      { slug: 'coating-analysis', short: 'Coatings', name: 'Coating analysis', service: 'coatings',
-        summary: 'Thickness, layer structure, porosity, adhesion failures and interface contamination of coatings on metals and plastics.' },
-      { slug: 'drilling-cutters', short: 'PDC cutters', name: 'Drilling cutters: PDC and alloy', service: 'pdc-analysis',
-        summary: 'Leach depth, diamond table structure, binder distribution and wear of PDC and alloy cutters.' },
-      { slug: 'contaminant-analysis', short: 'Contaminants', name: 'Contaminant analysis', service: 'contamination',
-        summary: 'Identification and source tracing of particles, residues and foreign material in products, fluids and process streams.' },
-      { slug: 'geological-core-analysis', short: 'Core analysis', name: 'Geological core analysis', service: 'core-samples',
-        summary: 'Mineralogy, texture, organic matter and microporosity of cores, cuttings and outcrop samples.' },
-      { slug: 'forensic-litigation', short: 'Forensic', name: 'Forensic and litigation investigation',
-        summary: 'Documented, defensible materials investigations with chain of custody, for insurance, legal and regulatory matters.' },
-      { slug: 'quality-investigations', short: 'Quality', name: 'Quality investigations',
-        summary: 'Supplier, lot and process comparisons, specification checks and nonconformance investigations.' },
-    ],
+  "ftir": {
+    "short": "FTIR",
+    "service": "micro-ftir"
   },
-];
+  "raman": {
+    "short": "Raman"
+  },
+  "nmr": {
+    "short": "NMR"
+  },
+  "xps": {
+    "short": "XPS / ESCA"
+  },
+  "fluorescence-spectrometry": {
+    "short": "Fluorescence"
+  },
+  "xrd": {
+    "short": "XRD",
+    "service": "xrd"
+  },
+  "saxs": {
+    "short": "SAXS"
+  },
+  "xrf": {
+    "short": "XRF"
+  },
+  "xray-radiography": {
+    "short": "Radiography"
+  },
+  "ct-microct": {
+    "short": "CT / µCT"
+  },
+  "blue-light-3d-scanning": {
+    "short": "3D scanning"
+  },
+  "gc-ms": {
+    "short": "GC-MS"
+  },
+  "pyrolysis-gc-ms": {
+    "short": "Py-GC-MS"
+  },
+  "hplc": {
+    "short": "HPLC"
+  },
+  "lc-ms": {
+    "short": "LC-MS"
+  },
+  "gpc": {
+    "short": "GPC"
+  },
+  "ht-gpc": {
+    "short": "HT-GPC"
+  },
+  "maldi-tof": {
+    "short": "MALDI-TOF"
+  },
+  "rohs-reach": {
+    "short": "RoHS / REACH",
+    "partner": true
+  },
+  "pfas": {
+    "short": "PFAS",
+    "partner": true
+  },
+  "tof-sims": {
+    "short": "TOF-SIMS"
+  },
+  "gd-ms": {
+    "short": "GD-MS"
+  },
+  "metallography": {
+    "short": "Metallography",
+    "service": "metallography"
+  },
+  "hardness-metals": {
+    "short": "Hardness",
+    "service": "microhardness"
+  },
+  "charpy": {
+    "short": "Charpy"
+  },
+  "tensile-metals": {
+    "short": "Tensile"
+  },
+  "microbiological-mic": {
+    "short": "MIC / DNA",
+    "partner": true
+  },
+  "icp-oes": {
+    "short": "ICP-OES"
+  },
+  "icp-ms": {
+    "short": "ICP-MS"
+  },
+  "ion-chromatography": {
+    "short": "IC"
+  },
+  "chons-leco": {
+    "short": "CHONS"
+  },
+  "toc": {
+    "short": "TOC"
+  },
+  "spark-oes": {
+    "short": "Spark OES"
+  },
+  "libs": {
+    "short": "LIBS"
+  },
+  "aas": {
+    "short": "AAS"
+  },
+  "deposits": {
+    "short": "Deposits"
+  },
+  "tga": {
+    "short": "TGA"
+  },
+  "tga-ms": {
+    "short": "TGA-MS"
+  },
+  "dsc": {
+    "short": "DSC"
+  },
+  "bet": {
+    "short": "BET"
+  },
+  "mercury-porosimetry": {
+    "short": "Hg porosimetry"
+  },
+  "phase-analysis": {
+    "short": "Phase analysis",
+    "service": "microstructural-analysis"
+  },
+  "sem-image-psd": {
+    "short": "SEM PSD",
+    "service": "particle-analysis"
+  },
+  "sem-eds-particle": {
+    "short": "SEM-EDS particles",
+    "service": "particle-analysis"
+  },
+  "laser-psd": {
+    "short": "Laser PSD"
+  },
+  "static-image-laser": {
+    "short": "Static imaging"
+  },
+  "dynamic-image-laser": {
+    "short": "Dynamic imaging"
+  },
+  "shore-hardness": {
+    "short": "Shore hardness"
+  },
+  "polymer-mechanical": {
+    "short": "Mechanical"
+  },
+  "dma": {
+    "short": "DMA"
+  },
+  "metallurgical-failure-analysis": {
+    "short": "Metallurgical FA",
+    "service": "failure-analysis"
+  },
+  "polymer-failure-analysis": {
+    "short": "Polymer FA"
+  },
+  "corrosion-analysis": {
+    "short": "Corrosion",
+    "service": "corrosion"
+  },
+  "coating-analysis": {
+    "short": "Coatings",
+    "service": "coatings"
+  },
+  "drilling-cutters": {
+    "short": "PDC cutters",
+    "service": "pdc-analysis"
+  },
+  "contaminant-analysis": {
+    "short": "Contaminants",
+    "service": "contamination"
+  },
+  "geological-core-analysis": {
+    "short": "Core analysis",
+    "service": "core-samples"
+  },
+  "forensic-litigation": {
+    "short": "Forensic"
+  },
+  "quality-investigations": {
+    "short": "Quality"
+  },
+  "biomass-feedstock": {
+    "short": "Biomass"
+  },
+  "bio-oil": {
+    "short": "Bio-oil"
+  },
+  "biodiesel": {
+    "short": "Biodiesel"
+  },
+  "saf": {
+    "short": "SAF"
+  },
+  "biofuel-deposits": {
+    "short": "Fuel stability"
+  },
+  "battery-cathode": {
+    "short": "Cathode"
+  },
+  "battery-anode": {
+    "short": "Anode"
+  },
+  "battery-electrolyte": {
+    "short": "Electrolyte"
+  },
+  "battery-separators": {
+    "short": "Separators"
+  },
+  "battery-teardown": {
+    "short": "Cell teardown"
+  },
+  "battery-lithium-recycling": {
+    "short": "Lithium / recycling"
+  },
+  "semi-contamination": {
+    "short": "Contamination"
+  },
+  "semi-thin-films": {
+    "short": "Thin films"
+  },
+  "semi-failure-analysis": {
+    "short": "Device FA"
+  },
+  "semi-process-chemicals": {
+    "short": "Process chemicals"
+  },
+  "semi-packaging": {
+    "short": "Packaging"
+  },
+  "semi-equipment-parts": {
+    "short": "Equipment parts"
+  }
+};
+
+/** Extra text for categories; without a description here, the category overview's first sentence is used. */
+const CATEGORY_META: Record<string, { note?: string; description?: string }> = {
+  "microscopy-microanalysis": {
+    "description": "Seeing structure from the millimeter to the atomic scale, and measuring the chemistry of what you see."
+  },
+  "molecular-spectroscopy": {
+    "description": "Identifying compounds, functional groups and surface chemistry: the organic and chemical-state answers that elemental analysis cannot give."
+  },
+  "xray-optical-scanning": {
+    "description": "Crystal structure, elemental screening and non-destructive views inside parts and assemblies."
+  },
+  "chromatography-mass-spectrometry": {
+    "description": "Separating mixtures and identifying their components, from volatile organics to polymers, additives and regulated substances."
+  },
+  "metallurgical-mechanical": {
+    "description": "Preparing, examining and testing metals: the microstructure behind the properties, and the properties themselves."
+  },
+  "elemental-analysis": {
+    "description": "Bulk composition, from major alloying elements to trace impurities, in solids, liquids and gases."
+  },
+  "thermal-physical-chemistry": {
+    "description": "How materials respond to heat, and how much surface and pore space they have."
+  },
+  "particle-phase-analysis": {
+    "description": "Size, shape, composition and phase of particles and powders, measured particle by particle or as a distribution."
+  },
+  "polymers-composites": {
+    "note": "Thermoplastics, thermosets, resins, elastomers and rubber, laminates and fiber-reinforced plastics",
+    "description": "Mechanical and thermomechanical properties of polymer and composite materials."
+  },
+  "failure-reliability-quality": {
+    "description": "Combining techniques to answer the question behind the sample: why it failed, where a contaminant came from, and whether it meets specification."
+  }
+};
+
+export const CAPABILITY_CATEGORIES: CapabilityCategory[] = CAPABILITY_INDEX.map((c) => ({
+  slug: c.slug,
+  name: c.name,
+  group: c.group ?? undefined,
+  note: CATEGORY_META[c.slug]?.note,
+  description: CATEGORY_META[c.slug]?.description || CATEGORY_OVERVIEWS[c.slug]?.summary || '',
+  items: c.items.map((i) => ({
+    slug: i.slug,
+    name: i.name,
+    short: ITEM_META[i.slug]?.short ?? i.name,
+    summary: CAPABILITY_SOURCES[i.slug]?.summary ?? '',
+    partner: ITEM_META[i.slug]?.partner,
+    service: ITEM_META[i.slug]?.service,
+  })),
+}));
+
+/** Groups of categories that share one overview page, e.g. Frontier materials. */
+export const CAPABILITY_GROUP_LIST: (CapabilityGroup & { categories: CapabilityCategory[] })[] = CAPABILITY_GROUPS.map((g) => ({
+  ...g,
+  categories: CAPABILITY_CATEGORIES.filter((c) => c.group === g.slug),
+}));
 
 /**
  * Which Customer Voice quote (index into CUSTOMER_VOICE) each capability page shows.
@@ -255,15 +384,6 @@ export const CAPABILITY_VOICE: Record<string, number> = {
   'quality-investigations': 8, 'drilling-cutters': 7, 'coating-analysis': 3, 'forensic-litigation': 5,
   'sputter-coating': 10, 'phase-analysis': 6, 'microbiological-mic': 4,
 };
-
-// Names and summaries come from the HEM capabilities pages where a page exists.
-for (const category of CAPABILITY_CATEGORIES) {
-  for (const item of category.items) {
-    const src = CAPABILITY_SOURCES[item.slug];
-    if (!src) continue;
-    if (src.summary) item.summary = src.summary;
-  }
-}
 
 export const ALL_CAPABILITIES: (Capability & { category: CapabilityCategory })[] = CAPABILITY_CATEGORIES.flatMap((category) =>
   category.items.map((item) => ({ ...item, category })),
