@@ -133,6 +133,8 @@ type Upload = { file: File; path: string };
 export class ReportBrowser {
   readonly mode = input<'admin' | 'client'>('client');
   readonly customerId = input<number | null>(null);
+  /** The folder to open first (admin "All reports" list). */
+  readonly startFolder = input<number | null>(null);
   protected readonly admin = computed(() => this.mode() === 'admin');
   /** Limits the server reports: largest file and largest upload (one selection or drop). */
   protected readonly maxFileMb = signal(20);
@@ -176,7 +178,7 @@ export class ReportBrowser {
     effect(() => {
       const id = this.customerId();
       if (this.admin() && !id) return;
-      this.current.set(null);
+      this.current.set(this.startFolder());
       this.query.set('');
       this.editing.set(null);
       void this.load();

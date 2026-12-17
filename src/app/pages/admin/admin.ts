@@ -6,7 +6,7 @@ import { formatUsd } from '../../data/service-pricing';
 import { ReportBrowser } from '../../shared/report-browser';
 
 type Customer = { id: number; name: string; email: string; company: string; isAdmin: boolean; portalAccount: boolean; order_count: number; inquiry_count?: number; report_count?: number };
-type ReportRow = { id: number; customer_id: number; title: string; sample_id: string; analysis: string; status: string; issued_at: string | null; filename: string; has_file: boolean | number; customer_name: string; customer_email: string; customer_company: string };
+type ReportRow = { kind: 'folder' | 'file'; id: number; name: string; customer_id: number; issued_at: string | null; file_count?: number; subfolder_count?: number; status?: string; has_file?: boolean; customer_name: string; customer_email: string; customer_company: string };
 type CustomerOption = { id: number; name: string; email: string; company: string };
 type Order = {
   id: string; customer_id: number; customer_name: string; status: string; created_at: string; subtotal_cents: number;
@@ -49,7 +49,7 @@ type CustomerProfile = {
           <a class="db-link" routerLink="/admin/db">Accounts &amp; database ↗</a>
         </nav>
         @if (!profileCustomer()) { <form class="search" (ngSubmit)="search()">
-          <label><span class="sr-only">Search {{ view() }}</span><input name="query" type="search" [(ngModel)]="query" maxlength="120" [placeholder]="view() === 'customers' ? 'Search by name, email or company' : view() === 'inquiries' ? 'Search by inquiry ID, contact, status or project' : view() === 'feedback' ? 'Search by name, company, email or comments' : view() === 'reports' ? 'Search by report title, project ID, analysis or customer' : 'Search by service ID, contact or status'"></label>
+          <label><span class="sr-only">Search {{ view() }}</span><input name="query" type="search" [(ngModel)]="query" maxlength="120" [placeholder]="view() === 'customers' ? 'Search by name, email or company' : view() === 'inquiries' ? 'Search by inquiry ID, contact, status or project' : view() === 'feedback' ? 'Search by name, company, email or comments' : view() === 'reports' ? 'Search by folder, file name or customer' : 'Search by service ID, contact or status'"></label>
           <button type="submit" class="btn btn-primary">Search</button>
         </form> }
         @if (customerFilter(); as customer) {
@@ -88,22 +88,24 @@ type CustomerProfile = {
             </table></div>
           } @else if (view() === 'reports') {
             <section class="card files-card"><h2>Customer report files</h2>
-              <label class="choose">Customer<select (change)="filesCustomer.set(+$any($event.target).value || null)">
+              <label class="choose">Customer<select (change)="filesFolder.set(null); filesCustomer.set(+$any($event.target).value || null)">
                 <option value="">Choose a customer to open their folders</option>
                 @for (option of customerOptions(); track option.id) { <option [value]="option.id" [selected]="filesCustomer() === option.id">{{ option.name }}{{ option.company ? ' · ' + option.company : '' }}{{ option.email ? ' · ' + option.email : '' }} (#{{ option.id }})</option> }
               </select></label>
-              @if (filesCustomer(); as customerId) { <app-report-browser mode="admin" [customerId]="customerId" /> }
+              @if (filesCustomer(); as customerId) { @for (key of [customerId + ':' + filesFolder()]; track key) { <app-report-browser mode="admin" [customerId]="customerId" [startFolder]="filesFolder()" /> } }
               @else { <p class="muted">Create folders named after a service or project, upload reports into them, and rename, move or delete files. The customer sees the same folders in the Client Portal.</p> }
             </section>
-            <h2 class="all-files">All report files</h2>
+            <h2 class="all-files">All reports</h2>
+            <p class="muted">One row per service or project folder (with everything inside it), plus files kept outside a folder.</p>
             <div class="table-scroll"><table>
-              <thead><tr><th scope="col">Report</th><th scope="col">Customer</th><th scope="col">Project ID</th><th scope="col">Analysis</th><th scope="col">Issued</th><th scope="col">File</th></tr></thead>
-              <tbody>@for (report of reports(); track report.id) {
-                <tr><td><strong>{{ report.title }}</strong><small>#{{ report.id }} · {{ report.status }}</small></td>
+              <thead><tr><th scope="col">Report</th><th scope="col">Customer</th><th scope="col">Contents</th><th scope="col">Latest</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+              <tbody>@for (report of reports(); track report.kind + report.id) {
+                <tr><td>@if (report.kind === 'folder') { <button type="button" class="text-link folder-link" (click)="openReportFolder(report)">📁 {{ report.name }}</button> } @else { <strong>{{ report.name }}</strong><small>File outside a folder</small> }</td>
                   <td><button type="button" class="text-link" (click)="openReportCustomer(report)">{{ report.customer_name }}</button><small>{{ report.customer_company || report.customer_email || '#' + report.customer_id }}</small></td>
-                  <td>{{ report.sample_id || '—' }}</td><td>{{ report.analysis || '—' }}</td><td>{{ report.issued_at || '—' }}</td>
-                  <td>@if (report.has_file) { <a [href]="'/api/admin/reports/' + report.id + '/download'">{{ report.filename || 'Download' }} ↓</a> } @else { — }</td></tr>
-              } @empty { <tr><td colspan="6">No matching reports.</td></tr> }</tbody>
+                  <td>@if (report.kind === 'folder') { {{ report.file_count }} file{{ report.file_count === 1 ? '' : 's' }}@if (report.subfolder_count) { <small>{{ report.subfolder_count }} subfolder{{ report.subfolder_count === 1 ? '' : 's' }}</small> } } @else { 1 file }</td>
+                  <td>{{ report.issued_at || '—' }}</td>
+                  <td>@if (report.kind === 'folder') { <a [href]="'/api/admin/customers/' + report.customer_id + '/folders/' + report.id + '/zip'">Download .zip</a> } @else if (report.has_file) { <a [href]="'/api/admin/reports/' + report.id + '/download'">Download</a> }</td></tr>
+              } @empty { <tr><td colspan="5">No matching reports.</td></tr> }</tbody>
             </table></div>
           } @else if (view() === 'feedback') {
             @for (entry of feedback(); track entry.id) {
@@ -196,7 +198,7 @@ type CustomerProfile = {
     .service-reports ul { margin: .4rem 0 0; }
     .inquiry-files { margin: .3rem 0 0; padding-inline-start: 1.2rem; white-space: normal; }
     .muted { color: var(--muted); font-size: .85rem; }
-    .files-card{display:grid;gap:.75rem}.choose{display:grid;gap:.2rem;font-size:.8rem;font-weight:600;max-width:36rem}.choose select{padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.all-files{font-size:1.1rem;margin:1rem 0 0}
+    .files-card{display:grid;gap:.75rem}.choose{display:grid;gap:.2rem;font-size:.8rem;font-weight:600;max-width:36rem}.choose select{padding:.5rem;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}.all-files{font-size:1.1rem;margin:1rem 0 0}.folder-link{font-weight:600;text-decoration:none!important;text-align:left}
     .order summary .head-right{display:flex;justify-content:flex-end;align-items:flex-start;gap:1rem;flex-wrap:wrap}.order summary .head-right .danger{margin-top:0;justify-content:flex-end;cursor:default}
     .danger { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; font-size: .85rem; }
     .btn-danger { background: #b3261e; color: #fff; border: 1px solid #b3261e; }
@@ -235,6 +237,7 @@ export class AdminPage implements OnInit {
   protected readonly customerOptions = signal<CustomerOption[]>([]);
   /** The customer whose report folders the Reports tab shows. */
   protected readonly filesCustomer = signal<number | null>(null);
+  protected readonly filesFolder = signal<number | null>(null);
   protected readonly feedback = signal<Feedback[]>([]);
   protected readonly average = signal<number | null>(null);
   protected readonly customerFilter = signal<Customer | null>(null);
@@ -266,6 +269,13 @@ export class AdminPage implements OnInit {
       const response = await fetch('/api/admin/status');
       if (response.ok) this.database.set(await response.json());
     } catch { /* the dashboard works without it */ }
+  }
+
+  /** Opens that customer's folders at this report folder, above the list. */
+  protected openReportFolder(report: ReportRow) {
+    this.filesFolder.set(report.id);
+    this.filesCustomer.set(report.customer_id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   protected openReportCustomer(report: ReportRow) {

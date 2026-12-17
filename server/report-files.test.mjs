@@ -115,6 +115,11 @@ for (const backend of backends) test('the lab files reports in folders per clien
     const listed = await (await get('/api/admin/customers?q=client%40example.com', admin)).json();
     assert.equal(listed.customers[0].report_count, 2);
 
+    // The admin list shows folders, not every file: SEM-EDX Analysis (with Batch 7) and 项目 FTIR.
+    const listing = await (await get(`/api/admin/reports?customerId=${client}`, admin)).json();
+    assert.deepEqual(listing.reports.map(r => [r.kind, r.name, r.file_count, r.subfolder_count]).sort(), [['folder', 'SEM-EDX Analysis', 4, 1], ['folder', '项目 FTIR', 1, 0]]);
+    assert.equal((await (await get(`/api/admin/reports?customerId=${client}&q=old.pdf`, admin)).json()).reports[0].name, 'SEM-EDX Analysis', 'search finds a folder by a file inside it');
+
     // The client sees the same tree, read-only, and downloads only their own files.
     const mine = await (await get('/api/reports/files', buyer)).json();
     assert.equal(mine.folders.length, 3);

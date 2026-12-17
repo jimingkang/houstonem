@@ -108,17 +108,40 @@ export async function serveAdmin(req, res, json, db, user, url, asCustomer, data
     return json(200, { inquiries: await Promise.all(inquiries.map(async inquiry => ({ ...inquiry, files: await inquiryFiles(db, inquiry.id) }))), total, page, pageSize: PAGE_SIZE });
   }
 
+  // Reports by folder: one row per top-level folder (a service or project, files of its
+  // subfolders included) and one per file outside any folder, newest first.
   if (url.pathname === '/api/admin/reports') {
     const customerId = Number(url.searchParams.get('customerId'));
     const byCustomer = Number.isSafeInteger(customerId) && customerId > 0;
-    const from = `FROM reports r JOIN customers c ON c.id=r.customer_id
-      WHERE lower(COALESCE(r.title,'') || ' ' || COALESCE(r.sample_id,'') || ' ' || COALESCE(r.analysis,'') || ' ' || COALESCE(r.filename,'') || ' ' || c.name || ' ' || c.email || ' ' || COALESCE(c.company,'')) LIKE ? ESCAPE '!'${byCustomer ? ' AND r.customer_id=?' : ''}`;
-    const args = byCustomer ? [search, customerId] : [search];
-    const { total } = await db.prepare('SELECT CAST(count(*) AS INTEGER) AS total ' + from).get(...args);
-    const reports = await db.prepare(`SELECT r.id,r.customer_id,r.title,r.sample_id,r.analysis,r.status,r.issued_at,r.filename,r.content IS NOT NULL AS has_file,
-      c.name AS customer_name,c.email AS customer_email,c.company AS customer_company ${from}
-      ORDER BY r.id DESC LIMIT ? OFFSET ?`).all(...args, PAGE_SIZE, offset);
-    return json(200, { reports: reports.map(({ customer_email, ...report }) => ({ ...report, customer_email: asCustomer({ email: customer_email }).email })), total, page, pageSize: PAGE_SIZE });
+    const where = byCustomer ? ' WHERE customer_id=?' : '';
+    const args = byCustomer ? [customerId] : [];
+    const customers = new Map((await db.prepare('SELECT id,name,email,company FROM customers' + (byCustomer ? ' WHERE id=?' : '')).all(...args))
+      .map(c => [Number(c.id), { name: c.name, email: asCustomer({ email: c.email }).email, company: c.company }]));
+    const folders = (await db.prepare('SELECT id,customer_id,parent_id,name,created_at FROM report_folders' + where).all(...args))
+      .map(f => ({ id: Number(f.id), customer_id: Number(f.customer_id), parent_id: f.parent_id == null ? null : Number(f.parent_id), name: f.name, created_at: f.created_at }));
+    const files = (await db.prepare('SELECT id,customer_id,folder_id,title,filename,issued_at,status,content IS NOT NULL AS has_file FROM reports' + where).all(...args))
+      .map(f => ({ ...f, id: Number(f.id), customer_id: Number(f.customer_id), folder_id: f.folder_id == null ? null : Number(f.folder_id) }));
+    const parent = new Map(folders.map(f => [f.id, f.parent_id]));
+    const topOf = id => { for (let at = id, steps = 0; steps < 50; steps++) { const up = parent.get(at); if (up == null) return at; at = up; } return id; };
+    const groups = new Map(folders.filter(f => f.parent_id === null).map(f => [f.id, { folder: f, files: [], subfolders: 0 }]));
+    for (const f of folders) if (f.parent_id !== null) { const group = groups.get(topOf(f.id)); if (group) group.subfolders++; }
+    const loose = [];
+    for (const file of files) {
+      const group = file.folder_id === null ? null : groups.get(topOf(file.folder_id));
+      if (group) group.files.push(file); else if (file.folder_id === null) loose.push(file);
+    }
+    const who = id => ({ customer_id: id, customer_name: customers.get(id)?.name ?? '#' + id, customer_email: customers.get(id)?.email ?? '', customer_company: customers.get(id)?.company ?? '' });
+    const latest = list => list.reduce((max, f) => (f.issued_at || '') > max ? f.issued_at : max, '') || null;
+    const rows = [
+      ...[...groups.values()].map(({ folder, files: inside, subfolders }) => ({ kind: 'folder', id: folder.id, name: folder.name, file_count: inside.length, subfolder_count: subfolders,
+        issued_at: latest(inside) || String(folder.created_at || '').slice(0, 10) || null, ...who(folder.customer_id), search: [folder.name, ...inside.map(f => `${f.filename ?? ''} ${f.title ?? ''}`)].join(' ') })),
+      ...loose.map(file => ({ kind: 'file', id: file.id, name: file.filename || file.title, title: file.title, status: file.status, has_file: Boolean(Number(file.has_file)),
+        issued_at: file.issued_at, ...who(file.customer_id), search: `${file.filename ?? ''} ${file.title ?? ''}` })),
+    ].filter(row => customers.has(row.customer_id));
+    const text = (params.get('q') || '').trim().toLowerCase();
+    const matching = rows.filter(row => !text || `${row.search} ${row.customer_name} ${row.customer_email} ${row.customer_company}`.toLowerCase().includes(text))
+      .sort((x, y) => (y.issued_at || '').localeCompare(x.issued_at || '') || y.id - x.id);
+    return json(200, { reports: matching.slice(offset, offset + PAGE_SIZE).map(({ search, ...row }) => row), total: matching.length, page, pageSize: PAGE_SIZE });
   }
 
   // Every customer by name, for choosing who a report belongs to.
