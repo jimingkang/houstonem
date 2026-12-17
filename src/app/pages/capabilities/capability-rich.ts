@@ -13,6 +13,10 @@ export interface RichPage {
   heroExtra: string;
   sections: { id: string; title: string; nav: string; html: string }[];
   credit: string;
+  /** Notice shown above the page, e.g. an open registration. */
+  banner?: string;
+  /** The page's own CSS, already scoped to .cap-rich .rich by the importer. */
+  css?: string;
 }
 
 /**
@@ -25,6 +29,8 @@ export interface RichPage {
   selector: 'app-capability-rich',
   encapsulation: ViewEncapsulation.None,
   template: `
+    @if (page().css) { <div hidden [innerHTML]="cssHtml()"></div> }
+    @if (page().banner) { <div class="cap-banner cap-rich" (click)="onClick($event)"><div class="rich" [innerHTML]="bannerHtml()"></div></div> }
     <div class="container doc cap-rich" (click)="onClick($event)">
       <nav class="on-page" aria-label="On this page">
         <p class="mono">ON THIS PAGE</p>
@@ -41,9 +47,9 @@ export interface RichPage {
           <section id="overview" class="sec">
             @if (page().crumb) { <span class="eyebrow">{{ page().crumb }}</span> }
             <h2 class="h2">{{ page().title }}</h2>
-            @if (page().heroExtra) { <div class="rich" [innerHTML]="trust(page().heroExtra)"></div> }
-            @if (page().facts) { <div class="rich" [innerHTML]="trust(page().facts)"></div> }
-            @if (page().figure) { <div class="rich" [innerHTML]="trust(page().figure)"></div> }
+            @if (page().heroExtra) { <div class="rich" [innerHTML]="hero().heroExtra"></div> }
+            @if (page().facts) { <div class="rich" [innerHTML]="hero().facts"></div> }
+            @if (page().figure) { <div class="rich" [innerHTML]="hero().figure"></div> }
           </section>
         }
         @for (s of sections(); track s.id) {
@@ -72,6 +78,10 @@ export interface RichPage {
     .cap-rich .credit{font-size:.8rem;color:var(--muted);margin:0}
 
     /* Content of the imported pages, restyled in the site's palette. */
+    .cap-rich{--rule:var(--line);--blue:var(--primary);--bg:var(--surface);--mute:var(--muted);--band:var(--background);--card:var(--surface);--warn:#9a3412}
+    .cap-banner .rich .banner{background:var(--deep);color:#fff;padding:14px max(5vw,16px);text-align:center;font-size:clamp(1.15rem,2.2vw,1.5rem);font-weight:600;line-height:1.3}
+    .cap-banner .rich .banner small{display:block;font-size:.9rem;font-weight:400;opacity:.85;margin-top:4px}
+    .cap-banner .rich .banner a{color:inherit}
     .cap-rich .rich{min-width:0;line-height:1.7}
     .cap-rich .rich *{min-width:0}
     .cap-rich .rich p{margin:0 0 1rem;max-width:75ch}
@@ -134,6 +144,12 @@ export class CapabilityRich {
 
   protected readonly introLabel = computed(() => (this.page().sections.some((s) => s.nav.trim().toLowerCase() === 'overview') ? 'At a glance' : 'Overview'));
   protected readonly hasIntro = computed(() => !!(this.page().facts || this.page().figure || this.page().heroExtra));
+  protected readonly cssHtml = computed(() => this.trust('<style>' + (this.page().css ?? '') + '</style>'));
+  protected readonly bannerHtml = computed(() => this.trust(this.page().banner ?? ''));
+  protected readonly hero = computed(() => {
+    const p = this.page();
+    return { heroExtra: this.trust(p.heroExtra), facts: this.trust(p.facts), figure: this.trust(p.figure) };
+  });
   protected readonly sections = computed(() =>
     this.page().sections.map((s) => ({ ...s, html: this.trust(s.html) })),
   );

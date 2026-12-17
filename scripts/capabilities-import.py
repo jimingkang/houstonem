@@ -92,6 +92,33 @@ def fix(node):
                 i += int(td.get('colspan', 1))
     return node
 
+def scope_css(css, prefix='.cap-rich .rich'):
+    """Prefix every selector of a page's own <style> so it only reaches that page's content."""
+    out, i = [], 0
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    while i < len(css):
+        j = css.find('{', i)
+        if j < 0: break
+        head = css[i:j].strip()
+        if head.startswith('@media') or head.startswith('@supports'):
+            depth, k = 1, j + 1
+            while depth and k < len(css):
+                depth += {'{': 1, '}': -1}.get(css[k], 0); k += 1
+            out.append(head + '{' + scope_css(css[j + 1:k - 1], prefix) + '}'); i = k; continue
+        k = css.find('}', j)
+        body = css[j + 1:k]
+        if head.startswith('@'):
+            out.append(head + '{' + body + '}')
+        else:
+            sels = []
+            for sel in head.split(','):
+                sel = sel.strip()
+                sel = re.sub(r'^(html|body|:root)\b\s*', '', sel)
+                sels.append(prefix + (' ' + sel if sel else ''))
+            out.append(','.join(sels) + '{' + body + '}')
+        i = k + 1
+    return re.sub(r'font-family:\s*Spectral[^;}]*', 'font-family:inherit', ''.join(out))
+
 def inner(node): return ''.join(str(c) for c in node.contents).strip()
 
 def first_sentence(s):
@@ -106,13 +133,16 @@ for f in sorted(os.listdir(SRC)):
     stem = f[:-5]
     soup = BeautifulSoup(open(os.path.join(SRC, f), encoding='utf-8').read(), 'html.parser')
     if soup.find('meta', attrs={'http-equiv': 'refresh'}): continue  # forwarding page
+    css = ''.join(st.get_text() for st in soup.head.find_all('style')) if soup.head else ''
+    banner = soup.select_one('body > .banner')
     labels = {a['href'][1:]: a.get_text(strip=True) for a in soup.select('nav.links a[href^="#"]')}
     hero = soup.select_one('.hero')
     if not hero:  # pages whose first band (no id) is the hero
         first = next((b for b in soup.select('section.band') if not b.get('id') and b.find('h1')), None)
         hero = first and (first.find('div', class_='wrap') or first)
     page = {'source': stem, 'title': soup.find('h1').get_text(' ', strip=True) if soup.find('h1') else stem,
-            'crumb': '', 'lede': '', 'facts': '', 'figure': '', 'heroExtra': ''}
+            'crumb': '', 'lede': '', 'facts': '', 'figure': '', 'heroExtra': '',
+            'banner': str(fix(banner)) if banner else '', 'css': scope_css(css)}
     if hero:
         fix(hero)
         crumb = hero.select_one('.crumb'); page['crumb'] = crumb.get_text(strip=True) if crumb else ''
